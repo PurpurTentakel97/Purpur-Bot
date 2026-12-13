@@ -39,6 +39,9 @@ from bot.core.types.timer_storage import TimerStorage
 from bot.database.types.feature_flags import FeatureFlagsDB
 from bot.database.types.fields import FIELD_CAN_TIMER
 
+# every timer gets mirrored into the database
+pytestmark = pytest.mark.usefixtures("database")
+
 TWITCH_SCOPE = TwitchTimerScope(1, "channel")
 OTHER_TWITCH_SCOPE = TwitchTimerScope(1, "other")
 DISCORD_SCOPE = DiscordTimerScope(1, 10, 100)

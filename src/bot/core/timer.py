@@ -1,7 +1,9 @@
 import re
+import time
 from collections.abc import Awaitable
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Final
 from typing import Optional
 from typing import final
@@ -11,6 +13,7 @@ from discord.message import Message as DiscordMessage
 from bot.chat.twitch_chat import TwitchChat
 from bot.chat.types.message import ChatMessage
 from bot.chat.types.user_ref import DiscordUserRef
+from bot.chat.types.user_ref import TwitchUserRef
 from bot.chat.types.user_ref import UserRef
 from bot.core.app_context import APP_CONTEXT
 from bot.core.discord_feature_flags import select_discord_feature_flags_by_server_id
@@ -25,6 +28,13 @@ from bot.core.types.timer import TimerScope
 from bot.core.types.timer import TwitchTimerScope
 from bot.core.types.timer import format_duration
 from bot.core.types.timer_storage import TimerStorage
+from bot.database.timer import delete_timer as delete_timer_db
+from bot.database.timer import select_all_timer_mentions as select_all_timer_mentions_db
+from bot.database.timer import select_all_timers as select_all_timers_db
+from bot.database.types.timer import TimerDB
+from bot.database.types.timer import TimerMentionDB
+from bot.helpers.log import LogLevel
+from bot.helpers.log import log_default
 
 TWITCH_MAX_MESSAGE_LENGTH: Final = 500
 DISCORD_MAX_MESSAGE_LENGTH: Final = 2000
@@ -46,6 +56,13 @@ class TimerArguments:
 class _TimerContext:
     storage: TimerStorage
     scope: TimerScope
+
+
+@final
+@dataclass(frozen=True)
+class _TimerConnection:
+    send: Callable[[str], Awaitable[None]]
+    wait_until_ready: Callable[[], Awaitable[None]]
 
 
 def parse_duration(text: str) -> Result[int]:
@@ -296,6 +313,106 @@ def get_timer(message: ChatMessage, reference: str) -> Result[Timer]:
         return context.cast_to(Timer)
 
     return _resolve_timer(context.value, reference)
+
+
+def _get_stored_scope(timer: TimerDB) -> Optional[TimerScope]:
+    if timer.channel_name is not None:
+        return TwitchTimerScope(timer.bot_id, timer.channel_name)
+    if timer.server_id is not None and timer.channel_id is not None:
+        return DiscordTimerScope(timer.bot_id, timer.server_id, timer.channel_id)
+    return None
+
+
+def _get_stored_user(user: TimerDB | TimerMentionDB) -> Optional[UserRef]:
+    if user.twitch_user_name is not None:
+        return TwitchUserRef(name=user.twitch_user_name)
+    if user.discord_user_id is not None:
+        return DiscordUserRef(discord_id=user.discord_user_id)
+    return None
+
+
+def _is_platform_running(scope: TimerScope) -> bool:
+    if isinstance(scope, TwitchTimerScope):
+        return PROGRAMM_PARTS.twitch is not None
+    return PROGRAMM_PARTS.discord is not None
+
+
+def _get_connection(scope: TimerScope) -> Optional[_TimerConnection]:
+    if isinstance(scope, TwitchTimerScope):
+        if PROGRAMM_PARTS.twitch is None:
+            return None
+        for chat in PROGRAMM_PARTS.twitch.chats:
+            if chat.bot_id == scope.bot_id and chat.channel_name == scope.channel_name:
+                return _TimerConnection(chat.send_broadcast_message, chat.wait_until_ready)
+        return None
+
+    client = PROGRAMM_PARTS.discord
+    if client is None:
+        return None
+    for server in client.servers:
+        if server.bot_id == scope.bot_id and server.server_id == scope.server_id:
+            return _TimerConnection(partial(client.send_channel_message, scope.channel_id), client.wait_until_ready)
+    return None
+
+
+def _restore_timer(storage: TimerStorage, stored: TimerDB, mentions: list[UserRef]) -> None:
+    scope = _get_stored_scope(stored)
+    if scope is not None and not _is_platform_running(scope):
+        log_default(LogLevel.WARNING, f"Timer {stored.id} not restored, its platform is not running. Keeping it...")
+        return
+
+    starter = _get_stored_user(stored)
+    connection = _get_connection(scope) if scope is not None else None
+    if scope is None or starter is None or connection is None:
+        log_default(LogLevel.WARNING, f"Timer {stored.id} not restored, its chat is not connected. Deleting it...")
+        result = delete_timer_db(stored.id)
+        if result.state.fail:
+            log_default(LogLevel.ERROR, f"Failed to delete timer {stored.id}: {result.state.name}")
+        return
+
+    # translate the stored wall clock time into the monotonic clock of this process
+    elapsed = max(0.0, time.time() - stored.started_at)
+    storage.restore(
+        Timer(
+            id=stored.timer_number,
+            name=stored.name,
+            scope=scope,
+            starter=starter,
+            mentions=mentions,
+            send=connection.send,
+            started_at=time.monotonic() - elapsed,
+            total_seconds=stored.total_seconds,
+            db_id=stored.id,
+            wait_until_ready=connection.wait_until_ready,
+        )
+    )
+
+
+def restore_timers() -> None:
+    """Restarts all stored timers. Must be called after the chats are created and before messages are handled."""
+    if PROGRAMM_PARTS.timers is None:
+        return
+
+    timers = select_all_timers_db()
+    if timers.state == ResultState.NO_DATA:
+        return
+    if timers.state.fail or timers.value is None:
+        log_default(LogLevel.ERROR, f"Could not load timers: {timers.state.name}")
+        return
+
+    stored_mentions = select_all_timer_mentions_db()
+    if stored_mentions.value is None or (stored_mentions.state.fail and stored_mentions.state != ResultState.NO_DATA):
+        log_default(LogLevel.ERROR, f"Could not load timer mentions: {stored_mentions.state.name}")
+        return
+
+    mentions: dict[int, list[UserRef]] = {}
+    for mention in sorted(stored_mentions.value, key=lambda entry: entry.id):
+        user = _get_stored_user(mention)
+        if user is not None:
+            mentions.setdefault(mention.timer_id, []).append(user)
+
+    for timer in timers.value:
+        _restore_timer(PROGRAMM_PARTS.timers, timer, mentions.get(timer.id, []))
 
 
 def max_message_length(message: ChatMessage) -> int:

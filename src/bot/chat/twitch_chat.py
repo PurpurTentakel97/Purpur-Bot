@@ -1,3 +1,5 @@
+import asyncio
+from typing import Final
 from typing import Self
 from typing import cast
 from typing import final
@@ -21,6 +23,8 @@ from bot.core.types.timer import TwitchTimerScope
 from bot.helpers.log import LogLevel
 from bot.helpers.log import log_twitch
 
+_READY_POLL_INTERVAL_IN_SECONDS: Final = 0.5
+
 
 @final
 class TwitchChat(Chat):
@@ -28,6 +32,7 @@ class TwitchChat(Chat):
         super().__init__(bot_id)
         self.chat: TwitchChatClient = chat
         self._channel_name: str = channel_name
+        self._joined: bool = False
 
         async def _on_ready(ready_event: EventData) -> None:
             await self._on_ready(ready_event)
@@ -77,8 +82,14 @@ class TwitchChat(Chat):
     async def send_broadcast_message(self, message: str) -> None:
         await self.chat.send_message(self.channel_name, message)
 
+    async def wait_until_ready(self) -> None:
+        # The lib calls `_on_ready` from its own thread and event loop. An `asyncio.Event` is not thread-safe.
+        while not self._joined:
+            await asyncio.sleep(_READY_POLL_INTERVAL_IN_SECONDS)
+
     async def _on_ready(self, ready_event: EventData) -> None:
         await ready_event.chat.join_room(self.channel_name)
+        self._joined = True
         await self.send_broadcast_message("Tentakel Bot joined")
         log_twitch(LogLevel.INFO, f"Twitch chat connected to {self.channel_name}")
 

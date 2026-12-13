@@ -288,7 +288,15 @@ Fehlt bei `stop`, `add` oder `sub` die Referenz `id|name`, gilt:
 
 ### Persistenz (entschieden)
 
-Nur im Speicher, ohne DB und Migration. Timer sind kurzlebig, und ein Neustart verwirft sie. Das wird in der README dokumentiert.
+Timer überleben einen Neustart (ersetzt die frühere Entscheidung „nur im Speicher“). Die Mechanik im Speicher bleibt unverändert, jede Änderung wird zusätzlich in die Datenbank geschrieben (`core/timer_persistence.py`).
+
+- **Tabellen:** `timers` (Scope, Nummer, Name, Starter, `started_at`, `total_seconds`) und `timer_mentions` (eine Zeile pro Mention). Wird ein Bot gelöscht, löscht die Datenbank seine Timer mit, und mit einem Timer dessen Mentions (`ON DELETE CASCADE`).
+- **Schreiben:** `start` legt die Zeilen an, `add`/`sub` ändern `total_seconds`, Stoppen und Ablaufen löschen. Schlägt das Schreiben fehl, wird der Fehler geloggt, und der Timer läuft trotzdem weiter.
+- **Uhr:** Die monotone Uhr gilt nur innerhalb eines Prozesses. Gespeichert wird deshalb die Wanduhr (Unix-Zeit) und beim Wiederherstellen umgerechnet. Die Zeit, in der der Bot aus war, zählt mit.
+- **Shutdown:** `cleanup()` bricht nur die Tasks ab, die Zeilen bleiben stehen.
+- **Startup:** `restore_timers()` läuft, nachdem die Chats angelegt sind und bevor Nachrichten verarbeitet werden. Die Chats sind dann noch nicht verbunden, deshalb wartet der Task jedes wiederhergestellten Timers zuerst auf die Verbindung. Ist der Timer schon abgelaufen, sendet er sofort danach und löscht die Zeile.
+- **Nicht wiederherstellbar:** Ist der Chat nicht mehr verbunden (Channel, Server oder Bot entfernt bzw. deaktiviert), wird der Timer gelöscht. Läuft die ganze Plattform nicht (z. B. Login fehlgeschlagen), bleibt er für den nächsten Start gespeichert.
+- **IDs:** Der Zähler setzt nach einem Neustart hinter der höchsten laufenden ID fort.
 
 ### Feature Flag (entschieden)
 
@@ -358,7 +366,7 @@ Auch die Zahl der Mentions pro Timer wird über eine Umgebungsvariable begrenzt:
 ## Dokumentation
 
 - README: neuer Abschnitt „Timer“ und neue Zeilen in der Tabelle „Build in Commands“.
-- Hinweis, dass Timer einen Neustart nicht überleben (bei Speicher-only).
+- Hinweis, dass Timer nach einem Neustart weiterlaufen.
 
 ## Noch offen
 

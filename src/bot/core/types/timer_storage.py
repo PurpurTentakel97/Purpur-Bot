@@ -6,6 +6,9 @@ from typing import Optional
 from typing import final
 
 from bot.chat.types.user_ref import UserRef
+from bot.core.timer_persistence import delete_timer
+from bot.core.timer_persistence import save_timer
+from bot.core.timer_persistence import update_timer
 from bot.core.types.result import Result
 from bot.core.types.result import ResultState
 from bot.core.types.timer import DiscordTimerScope
@@ -67,9 +70,16 @@ class TimerStorage:
             total_seconds=duration_seconds,
         )
         self._timers.setdefault(scope, {})[timer.id] = timer
+        save_timer(timer)
         self._restart_task(timer)
 
         return Result(ResultState.SUCCESS, timer)
+
+    def restore(self, timer: Timer) -> None:
+        # The timer is already in the database. If it is over, its task sends the message as soon as the chat is ready.
+        self._timers.setdefault(timer.scope, {})[timer.id] = timer
+        self._next_id[timer.scope] = max(self._next_id.get(timer.scope, 1), timer.id + 1)
+        self._restart_task(timer)
 
     def shift(self, timer: Timer, seconds: int) -> Result[Timer]:
         if self.find_by_id(timer.scope, timer.id) is not timer:
@@ -84,6 +94,7 @@ class TimerStorage:
             return Result(ResultState.INVALID_DURATION, None)
 
         timer.total_seconds += seconds
+        update_timer(timer)
         # a sleeping task would not notice an earlier end, so it is always replaced
         self._restart_task(timer)
 
@@ -114,8 +125,11 @@ class TimerStorage:
                 self.stop_all_for_scope(scope)
 
     def cleanup(self) -> None:
-        for scope in list(self._timers.keys()):
-            self.stop_all_for_scope(scope)
+        # Only cancels the tasks. The timers stay in the database and get restored on the next startup.
+        for timers in self._timers.values():
+            for timer in timers.values():
+                if timer.task is not None:
+                    timer.task.cancel()
         self._timers = {}
         self._next_id = {}
 
@@ -125,6 +139,7 @@ class TimerStorage:
             return
 
         timers.pop(timer.id, None)
+        delete_timer(timer)
         if not timers:
             # the last timer of the scope is gone, so the IDs start at 1 again
             del self._timers[timer.scope]
@@ -136,6 +151,9 @@ class TimerStorage:
         timer.task = asyncio.create_task(self._run(timer))
 
     async def _run(self, timer: Timer) -> None:
+        if timer.wait_until_ready is not None:
+            await timer.wait_until_ready()
+
         while (remaining := timer.ends_at - time.monotonic()) > 0:
             await asyncio.sleep(remaining)
 

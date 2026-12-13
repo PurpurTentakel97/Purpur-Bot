@@ -56,6 +56,9 @@ class Timer:
     started_at: float  # time.monotonic() at start, never changes
     total_seconds: int  # overall duration, initially the user input, changed by add/sub
     task: Optional[asyncio.Task[None]] = field(default=None, repr=False)
+    db_id: Optional[int] = None  # None if the timer could not be saved
+    # only set for restored timers, because the chat may still be connecting after the startup
+    wait_until_ready: Optional[Callable[[], Awaitable[None]]] = field(default=None, repr=False)
 
     @property
     def ends_at(self) -> float:

@@ -125,7 +125,8 @@ Durations can be a plain number (minutes) or a combination of `h`, `m` and `s` w
 `1h30m`.
 All timer commands follow the order `!timer <action> [id|name] <duration>`.
 Mentions can be placed anywhere after `start`. On Discord, replying to a message also mentions its author.
-Note: Timers are kept in memory only and do not survive a restart of the bot.
+Timers are stored in the database and continue after a restart of the bot. If a timer ended while the bot was offline,
+the message is sent as soon as the bot is connected to the chat again.
 Note: Turning the timer feature off in the web interface only prevents new timers. Running timers continue and can still
 be shown, changed and stopped.
 Note: Removing or disabling a Twitch channel, a Discord server or a bot stops all of its running timers.

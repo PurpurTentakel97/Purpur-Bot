@@ -93,6 +93,13 @@ class DiscordClient(Client):
 
         return instance
 
+    async def send_channel_message(self, channel_id: int, text: str) -> None:
+        # threads are not always cached after a restart
+        channel = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+        if not isinstance(channel, discord.abc.Messageable):
+            raise TypeError(f"Channel {channel_id} is not messageable")
+        await channel.send(text)
+
     async def send_twitch_live_message(self, message: TwitchOnlineMessage) -> None:
         if message.discord_server_id not in self._servers:
             log_discord(
