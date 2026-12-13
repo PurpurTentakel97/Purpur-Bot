@@ -1,6 +1,6 @@
 # Konzept: Timer (Issue #115)
 
-Status: Konzept, noch keine Umsetzung. Alle Punkte sind entschieden.
+Status: Umgesetzt. Alle Punkte sind entschieden.
 
 ## Ziel
 
@@ -25,13 +25,15 @@ Mindest-Permission-Level: `show` für User (wie `!quote`). `start`, `stop`, `add
 
 | Command                                      | Wirkung                                                                                |
 |----------------------------------------------|----------------------------------------------------------------------------------------|
-| `!timer start <dauer> [name] [@mention ...]` | Startet einen Timer. Mentions und Name stehen in beliebiger Reihenfolge. Antwort mit ID (und Name). |
+| `!timer start [name] <dauer> [@mention ...]` | Startet einen Timer. Mentions dürfen an beliebiger Stelle stehen. Antwort mit ID (und Name). |
 | `!timer stop [id\|name]`                     | Stoppt einen Timer. Ohne Angabe nur, wenn im Scope genau ein Timer läuft.              |
 | `!timer show`                                | Listet alle Timer im Scope mit ID, Name und Restzeit.                                  |
 | `!timer show <id\|name>`                     | Zeigt die Details eines Timers: ID, Name, vergangene Zeit und Restzeit.                |
-| `!timer add <dauer> [id\|name]`              | Verlängert einen Timer. Ohne Angabe nur, wenn im Scope genau ein Timer läuft.          |
-| `!timer sub <dauer> [id\|name]`              | Verkürzt einen Timer. Ohne Angabe nur, wenn im Scope genau ein Timer läuft. Ist die Dauer gleich der Restzeit oder größer, kommt ein Fehler mit Hinweis auf `stop`. |
+| `!timer add [id\|name] <dauer>`              | Verlängert einen Timer. Ohne Angabe nur, wenn im Scope genau ein Timer läuft.          |
+| `!timer sub [id\|name] <dauer>`              | Verkürzt einen Timer. Ohne Angabe nur, wenn im Scope genau ein Timer läuft. Ist die Dauer gleich der Restzeit oder größer, kommt ein Fehler mit Hinweis auf `stop`. |
 | `!timer` und `!timer <unbekannter Unterbefehl>`, sowie `start\|stop\|add\|sub` mit fehlenden oder ungültigen Argumenten | Hilfetext zur Syntax. |
+
+**Einheitliche Reihenfolge (entschieden):** Alle Unterbefehle folgen `!timer <aktion> [id|name] <dauer>`, soweit der Befehl diese Teile hat. Die optionale Referenz steht also immer vor der Dauer. Ob ein Token Referenz oder Dauer ist, entscheidet die Anzahl der Argumente, nicht ihr Inhalt: Bei `add`/`sub` mit zwei Argumenten ist das erste die Referenz und das zweite die Dauer, mit einem Argument ist es die Dauer. Das ist nötig, weil eine reine Zahl sowohl ID als auch Dauer (Minuten) sein kann: `!timer add 2 5` verlängert Timer `#2` um 5 Minuten, `!timer add 5` verlängert den einzigen Timer um 5 Minuten.
 
 `!timer show <id|name>` mit einer Referenz, die keinen Timer im Scope trifft, antwortet mit `NO_DATA` („unknown identifier“).
 
@@ -55,7 +57,7 @@ Sind keine Timer aktiv, kommt eine entsprechende Meldung (`NO_TIMERS`). Da die Z
 - Der Name ist ein einzelnes Token ohne Whitespace.
 - Namen werden immer in Kleinbuchstaben umgewandelt (`.lower()`), gespeichert, verglichen und angezeigt. `Pizza` und `pizza` sind derselbe Name. Ob dafür ein vorhandener Helper wie `identifier_for_db` passt, wird bei der Umsetzung geprüft.
 - Der Name darf nicht als `int` parsbar sein (wie `_to_int` in `handle_commands.py`). Ziffern im Namen sind sonst erlaubt, z. B. `pizza2`.
-- Der Name darf nicht als Dauer parsbar sein (`parse_duration` gelingt). Ohne diese Regel wird bei `!timer start 1h 30m` das `30m` still zum Namen. Namen wie `5m` oder `10s` sind damit nicht möglich.
+- Der Name darf nicht als Dauer parsbar sein (`parse_duration` gelingt). Ohne diese Regel würde bei `!timer start 1h 30m` das `1h` still zum Namen. Namen wie `5m` oder `10s` sind damit nicht möglich.
 - Der Name darf keine Mention sein. Das gilt für Mentions aus `message.mentions` und zusätzlich für jedes Token mit führendem `@` oder `<`. Das deckt auch Fälle ab, die der Payload nicht als User-Mention liefert: Rollen- und Kanal-Mentions auf Discord (`<@&id>`, `<#id>`), `@everyone`, und `@name` als reiner Text auf Discord.
 - Die ID zählt pro Scope hoch.
 - Auflösung von `id|name`: Ist die Referenz als `int` parsbar, ist es eine ID, sonst ein Name. Das ist eindeutig, weil dieselbe Prüfung Namen verbietet, die als `int` parsbar sind. Es muss dieselbe Funktion für beide Stellen genutzt werden.
@@ -99,17 +101,19 @@ Das `match` in `handle_build_in_command` entscheidet nur den Unterbefehl und fä
 
 ```python
 # permission level special user (VIP)
-case ["!timer", "start", duration, *rest]:
-    duration = tokens[2]
-    rest = tokens[3:]
-    result = start_timer_core(message, duration, rest)
+case ["!timer", "start", _, *_]:
+    arguments = tokens[2:]
+    result = start_timer_core(message, arguments)
     ...
-case ["!timer", "stop", *rest]:
+case ["!timer", "stop", *_]:
     ...
-case ["!timer", "add", duration, *rest]:
+case ["!timer", "add", _, *_]:
+    # zwei Argumente: id|name und Dauer, ein Argument: nur Dauer
+    reference = tokens[2] if len(tokens) > 3 else None
+    duration = tokens[3] if len(tokens) > 3 else tokens[2]
     ...
-case ["!timer", "sub", duration, *rest]:
-    ...
+case ["!timer", "sub", _, *_]:
+    ...  # wie add
 case ["!timer", "start" | "stop" | "add" | "sub", *_]:
     # fehlende/ungültige Argumente
     return message.to_response_message("Invalid command format. Use '!timer start|stop|add|sub ...'")
@@ -136,17 +140,17 @@ Die Auswertung der optionalen Token liegt in einer reinen Hilfsfunktion in `core
 1. `message.mentions` ist die Quelle für die Mentions des Timers. Auf Discord kommt sie aus dem Payload der Original-Nachricht, auf Twitch aus den `@`-Wörtern des Textes. Die Schreibweise ist `UserRef.render_mention()`, auf Discord also nur `<@id>`.
 2. Die Liste wird dedupliziert (die `UserRef`s sind `frozen` und damit vergleichbar), und erst danach gegen das Limit `MAX_MENTIONS_PER_TIMER` geprüft (siehe unten). `@anna @anna` zählt also einmal.
 3. Auf Discord enthält `message.mentions` auch den Autor einer beantworteten Nachricht, wenn der Reply ihn pingt. Das ist gewollt: Antwortet jemand auf eine Nachricht und startet einen Timer, gilt der Timer auch für den Beantworteten. Der Bot selbst wird nicht als Mention übernommen (Antwort auf eine Bot-Nachricht). Wie Twitch Replies im Text darstellt, wird bei der Umsetzung geprüft.
-4. Tokens in `rest`, die der `render_mention()`-Ausgabe einer Mention aus `message.mentions` entsprechen, gelten als Mention und gehören nicht zur Namenssuche. Mentions dürfen an beliebiger Stelle im Rest stehen.
-5. Alle anderen Tokens gelten als Name. Mehr als ein Name-Token führt zu einem Fehler (neuer `ResultState`).
-6. Der Name wird validiert (leer, als `int` parsbar, als Dauer parsbar, führendes `@` oder `<`) und in Kleinbuchstaben umgewandelt.
-7. Rückgabe: `(name: str | None, mentions: list[UserRef])`. Ohne Mention ist die Liste leer.
+4. Tokens nach `start`, die der `render_mention()`-Ausgabe einer Mention aus `message.mentions` entsprechen, gelten als Mention und werden aus den Positionsargumenten entfernt. Mentions dürfen an beliebiger Stelle stehen.
+5. Die übrigen Tokens sind Positionsargumente `[name] <dauer>`: Ein Token ist die Dauer, zwei Tokens sind Name und Dauer. Kein Token ergibt `INVALID_DURATION`, mehr als zwei ergeben `TOO_MANY_ARGUMENTS`.
+6. Der Name wird validiert (leer, als `int` parsbar, als Dauer parsbar, führendes `@` oder `<`) und in Kleinbuchstaben umgewandelt. Die alte Reihenfolge `!timer start 10m pizza` scheitert deshalb mit `INVALID_TIMER_NAME`.
+7. Rückgabe: `(name: str | None, seconds: int, mentions: list[UserRef])`. Ohne Mention ist die Liste leer.
 
-Die Position von Name und Mentions im Rest ist damit egal (`pizza @anna @bob`, `@anna pizza @bob`, `@anna @bob pizza`). Die Funktion ist rein und ohne Chat und Datenbank testbar. Dieselbe Funktion löst `id|name` bei `stop`, `add`, `sub` und der Detailansicht auf.
+Die Position der Mentions ist damit egal (`pizza 5m @anna @bob`, `@anna pizza @bob 5m`, `@anna @bob pizza 5m`). Die Funktion ist rein und ohne Chat und Datenbank testbar. Dieselbe Funktion löst `id|name` bei `stop`, `add`, `sub` und der Detailansicht auf.
 
 ## Ablauf-Nachricht
 
-- Wurden beim Start eine oder mehrere Mentions angegeben (auch durch einen Discord-Reply), werden genau diese getaggt (entschieden).
-- Ohne Mention wird der Starter (`message.sender`) getaggt (Fallback).
+- Der Starter (`message.sender`) wird immer getaggt, und zwar als Erster (entschieden, ersetzt den früheren Fallback).
+- Zusätzlich werden alle Mentions vom Start getaggt (auch durch einen Discord-Reply). Hat sich der Starter selbst erwähnt, wird er nur einmal getaggt.
 - Das Tag ist jeweils `render_mention()`, mehrere Tags werden mit Leerzeichen getrennt.
 - Beispiel: `<@123> <@456> Timer 'pizza' (1h 30m) ist abgelaufen.` Die Klammer zeigt `total_seconds`, formatiert wie die Restzeit.
 - Twitch: Versand über `TwitchChat.send_broadcast_message`.
@@ -232,7 +236,7 @@ class TimerStorage:
     def cleanup(self) -> None: ...
 ```
 
-- **IDs:** Pro Scope zählt ein Zähler hoch.
+- **IDs:** Pro Scope zählt ein Zähler hoch. Solange im Scope Timer laufen, wird keine ID wiederverwendet. Wird der letzte Timer des Scopes entfernt (gestoppt oder abgelaufen), beginnt der Zähler wieder bei 1 (entschieden).
 - **`find`:** Ist die Referenz als `int` parsbar, ist es eine ID, sonst ein Name. Dafür wird dieselbe Funktion genutzt, die Namen verbietet, die als `int` parsbar sind.
 - **`shift`:** Es ändert nur `timer.total_seconds += seconds`. `ends_at` und die Restzeit folgen daraus. Dann bricht es den alten Task ab und startet einen neuen Task für dasselbe `Timer`-Objekt (`timer.task` wird ersetzt). Verlängern und Verkürzen laufen so über denselben Pfad. Beim Verkürzen wird vorher geprüft, dass `total_seconds + seconds > elapsed_seconds` gilt, also die Restzeit größer als 0 bleibt. Sonst kommt der Fehler `REDUCTION_TOO_LARGE` mit Hinweis auf `!timer stop`.
 - **Rückgabewerte:** Im echten Code geben `start`, `shift` und `stop` `Result`-Objekte zurück (`TIMER_LIMIT_REACHED`, `ALREADY_EXISTS`, `NO_DATA`, `REDUCTION_TOO_LARGE`). Die Prüfung von `state` und `value` folgt der Projektregel.
@@ -254,9 +258,9 @@ async def _run(self, timer: Timer) -> None:
 
 | Aktion | Ablauf |
 |---|---|
-| `!timer start 10m pizza` | `parse_duration` und `parse_start_args`, dann `storage.start(...)`: Limit und Name prüfen, `Timer` anlegen, Task per `asyncio.create_task` starten. Antwort mit der ID. |
-| `!timer add 5 pizza` | `storage.find(scope, "pizza")`, dann `storage.shift(timer, 300)`. Der alte Task wird abgebrochen, ein neuer wartet auf die neue Endzeit. |
-| `!timer sub 2m pizza` | Wie `add`, aber `storage.shift(timer, -120)`. Ist die Restzeit danach nicht größer als 0, kommt `REDUCTION_TOO_LARGE`. |
+| `!timer start pizza 10m` | `parse_duration` und `parse_start_args`, dann `storage.start(...)`: Limit und Name prüfen, `Timer` anlegen, Task per `asyncio.create_task` starten. Antwort mit der ID. |
+| `!timer add pizza 5` | `storage.find(scope, "pizza")`, dann `storage.shift(timer, 300)`. Der alte Task wird abgebrochen, ein neuer wartet auf die neue Endzeit. |
+| `!timer sub pizza 2m` | Wie `add`, aber `storage.shift(timer, -120)`. Ist die Restzeit danach nicht größer als 0, kommt `REDUCTION_TOO_LARGE`. |
 | `!timer stop 3` | `storage.find(scope, "3")`, dann `storage.stop(timer)`: aus dem Dict entfernen und `task.cancel()`. |
 | `!timer show` | `storage.in_scope(scope)` und `timer.remaining_seconds` pro Eintrag. |
 | `!timer show pizza` | `storage.find(scope, "pizza")`, dann Detailansicht aus `elapsed_seconds` und `remaining_seconds` (siehe „Anzeige“). |
@@ -290,15 +294,11 @@ Nur im Speicher, ohne DB und Migration. Timer sind kurzlebig, und ein Neustart v
 
 `can_timer` analog zu `can_quote`, damit das Feature im Web-Interface abschaltbar ist (README: „nearly all features can be turned off“). Das erfordert eine Alembic-Migration, Anpassungen am `FeatureFlagsDB`-Typ, an der Datenbankschicht und am Frontend.
 
-Ist das Flag aus, antworten alle Timer-Commands mit `INACTIVE_FEATURE`.
+Das Flag gilt pro Twitch-Channel bzw. Discord-Server. Ist es aus, können nur keine neuen Timer gestartet werden: `!timer start` antwortet mit `INACTIVE_FEATURE`.
 
-**Beim Ausschalten werden alle aktiven Timer gestoppt.** Sie senden keine Ablauf-Nachricht. Das Flag gilt pro Twitch-Channel bzw. Discord-Server:
+**Laufende Timer laufen beim Ausschalten weiter** und senden ihre Ablauf-Nachricht (entschieden, ersetzt das frühere Stoppen beim Ausschalten). `show`, `stop`, `add` und `sub` funktionieren für sie weiterhin. Ein Hinweis am Schalter in der UI ist deshalb nicht nötig.
 
-- Twitch: `storage.stop_all_for_scope(TwitchTimerScope(bot_id, channel_name))`.
-- Discord: Das Flag gilt für den ganzen Server, die Timer sind aber pro Kanal. Deshalb trägt `DiscordTimerScope` zusätzlich die `server_id`, und `storage.stop_all_for_discord_server(bot_id, server_id)` stoppt alle Timer des Servers. Die `channel_id` bleibt allein schon eindeutig, die `server_id` ändert die Identität des Scopes nicht.
-- Aufgerufen wird das an der Stelle, die das Flag speichert (`core/twitch_feature_flags.py` bzw. `core/discord_feature_flags.py`), und nur beim Wechsel von an auf aus.
-
-**Warnung in der UI:** Am Schalter für `can_timer` steht ein kurzer Hinweis, dass beim Ausschalten alle laufenden Timer gestoppt werden.
+Gestoppt werden laufende Timer nur, wenn der Twitch-Channel, der Discord-Server oder der Bot entfernt bzw. deaktiviert wird (siehe „Randfälle und Schutz“).
 
 ### Rechte (entschieden)
 
@@ -307,7 +307,7 @@ Die Rechte regelt das `match` über Permission Levels, wie bei den anderen Comma
 - `show` (Liste und Detailansicht): User.
 - `start`, `stop`, `add` und `sub`: Special User (VIP) und höher.
 
-Es gibt keinen Vergleich mit dem Starter. Wer VIP-Rechte hat, darf Timer starten und jeden Timer im Scope stoppen, verlängern und verkürzen. Nutzer ohne Recht bekommen „You are not allowed to use this command.“ (siehe `match`-Skizze). Ein `PERMISSION_DENIED`-State ist dafür nicht nötig. Der `starter` im `Timer` dient nur noch als Fallback-Tag in der Ablauf-Nachricht.
+Es gibt keinen Vergleich mit dem Starter. Wer VIP-Rechte hat, darf Timer starten und jeden Timer im Scope stoppen, verlängern und verkürzen. Nutzer ohne Recht bekommen „You are not allowed to use this command.“ (siehe `match`-Skizze). Ein `PERMISSION_DENIED`-State ist dafür nicht nötig. Der `starter` im `Timer` dient nur noch als Tag in der Ablauf-Nachricht.
 
 ## Limit
 
@@ -335,6 +335,7 @@ Auch die Zahl der Mentions pro Timer wird über eine Umgebungsvariable begrenzt:
 - Shutdown: alle Timer-Tasks werden gecancelt (analog `BroadcastMessageStorage.cleanup()`).
 - Bot deaktiviert oder gelöscht (`update_bot_enabled_by_id`, `delete_bot`): Timer des Bots werden entfernt.
 - Twitch-Chat verlassen (`TwitchChat.terminate`): Timer des Channels werden entfernt.
+- Discord-Server entfernt (`DiscordClient.remove_server`): Timer aller Kanäle des Servers werden über `stop_all_for_discord_server(bot_id, server_id)` entfernt. Deshalb trägt `DiscordTimerScope` zusätzlich die `server_id`.
 - Namenskollision im Scope: `ALREADY_EXISTS`.
 - Ein Fehler beim Senden der Ablauf-Nachricht wird geloggt und darf den Timer-Task nicht unbehandelt abbrechen.
 
@@ -346,7 +347,8 @@ Auch die Zahl der Mentions pro Timer wird über eine Umgebungsvariable begrenzt:
 - `sub` mit Dauer gleich oder größer als die Restzeit (`REDUCTION_TOO_LARGE`).
 - Rechte: Nutzer ohne VIP-Recht bekommen bei `start`, `stop`, `add` und `sub` „not allowed“ (auch bei `!timer start` bzw. `!timer stop` ohne Argumente), VIP und höher dürfen. `show` funktioniert für alle.
 - Referenz fehlt bei `stop`, `add` und `sub`: kein Timer (`NO_TIMERS`), ein Timer, mehrere Timer (`AMBIGUOUS_TIMER`).
-- Feature Flag aus: alle Timer-Commands antworten mit `INACTIVE_FEATURE`, und alle Timer des Twitch-Channels bzw. Discord-Servers sind gestoppt, ohne Ablauf-Nachricht. Wechsel von aus auf an stoppt nichts.
+- Feature Flag aus: nur `start` antwortet mit `INACTIVE_FEATURE`. Laufende Timer laufen weiter, und `show`, `stop`, `add` und `sub` funktionieren.
+- Entfernen eines Twitch-Channels bzw. Discord-Servers stoppt dessen Timer.
 - Routing im `match`: `!timer` und `!timer unbekannt` geben den Hilfetext, `!timer start` ohne Argumente gibt für VIP den Hilfetext und für User „not allowed“, `!timer show unbekannt` gibt `NO_DATA`.
 - Formatierung von Dauern (Sekunden zu `1h 29m 10s`, einschließlich `45s` und exakt einer Stunde).
 - Env-Werte kleiner als 1 fallen mit Warnung auf den Default zurück.
