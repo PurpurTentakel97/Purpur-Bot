@@ -185,10 +185,10 @@ class Timer:
     name: str | None
     scope: TimerScope
     starter: UserRef
-    mentions: list[UserRef]               # leer, wenn keine angegeben
+    mentions: list[UserRef]  # leer, wenn keine angegeben
     send: Callable[[str], Awaitable[None]]
-    started_at: float                     # time.monotonic() beim Start, ändert sich nie
-    total_seconds: int                    # Gesamtdauer, anfangs die Eingabe des Nutzers
+    started_at: float  # time.monotonic() beim Start, ändert sich nie
+    total_seconds: int  # Gesamtdauer, anfangs die Eingabe des Nutzers
     task: asyncio.Task[None] | None = field(default=None, repr=False)
 
     @property
@@ -247,9 +247,9 @@ class TimerStorage:
 async def _run(self, timer: Timer) -> None:
     while (remaining := timer.ends_at - time.monotonic()) > 0:
         await asyncio.sleep(remaining)
-    self._remove(timer)                           # zuerst entfernen ...
+    self._remove(timer)  # zuerst entfernen ...
     try:
-        await timer.send(_expired_text(timer))    # ... dann senden
+        await timer.send(_expired_text(timer))  # ... dann senden
     except Exception as e:
         log_default(LogLevel.ERROR, f"timer {timer.id}: failed to send expiry message: {e}")
 ```
