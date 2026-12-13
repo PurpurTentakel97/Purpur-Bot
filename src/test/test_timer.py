@@ -1,10 +1,14 @@
 import asyncio
 from typing import Optional
+from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from discord import Intents
 
+from bot.chat.discord_client import DiscordClient
+from bot.chat.discord_server import DiscordServer
 from bot.chat.handle_commands import handle_build_in_command
 from bot.chat.twitch_chat import TwitchChat
 from bot.chat.types.user_ref import DiscordUserRef
@@ -18,6 +22,7 @@ from bot.core.timer import get_timer as get_timer_core
 from bot.core.timer import get_timers as get_timers_core
 from bot.core.timer import parse_duration
 from bot.core.timer import parse_start_arguments
+from bot.core.timer import start_timer as start_timer_core
 from bot.core.timer import stop_timer as stop_timer_core
 from bot.core.timer import sub_timer_duration as sub_timer_duration_core
 from bot.core.twitch_feature_flags import update_twitch_feature_flags_by_id
@@ -31,9 +36,8 @@ from bot.core.types.timer import TimerScope
 from bot.core.types.timer import TwitchTimerScope
 from bot.core.types.timer import format_duration
 from bot.core.types.timer_storage import TimerStorage
-from bot.database.types.feature_flags import DiscordFeatureFlagsDB
 from bot.database.types.feature_flags import FeatureFlagsDB
-from bot.database.types.feature_flags import TwitchFeatureFlagsDB
+from bot.database.types.fields import FIELD_CAN_TIMER
 
 TWITCH_SCOPE = TwitchTimerScope(1, "channel")
 OTHER_TWITCH_SCOPE = TwitchTimerScope(1, "other")
@@ -583,88 +587,106 @@ async def test_format_timer_list_truncates() -> None:
 # feature flags
 
 
-def test_twitch_feature_flag_off_stops_timers(monkeypatch: pytest.MonkeyPatch) -> None:
-    timers = MagicMock()
-    monkeypatch.setattr(PROGRAMM_PARTS, "timers", timers)
-    old = TwitchFeatureFlagsDB(
-        id=5,
-        bot_id=1,
-        can_commands=True,
-        can_alias=True,
-        can_broadcast=True,
-        can_twitch_live=True,
-        can_quote=True,
-        can_timer=True,
-        channel_name="channel",
-    )
+@pytest.mark.asyncio
+async def test_turning_feature_flag_off_keeps_timers_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    storage = TimerStorage(100)
+    monkeypatch.setattr(PROGRAMM_PARTS, "timers", storage)
+    twitch_timer = _start(storage, TWITCH_SCOPE)
+    discord_timer = _start(storage, DISCORD_SCOPE)
 
     with (
-        patch("bot.core.twitch_feature_flags.select_twitch_feature_flags_by_id_db") as mock_select,
-        patch("bot.core.twitch_feature_flags.update_twitch_feature_flags_by_id_db") as mock_update,
+        patch("bot.core.twitch_feature_flags.update_twitch_feature_flags_by_id_db") as mock_twitch,
+        patch("bot.core.discord_feature_flags.update_discord_feature_flags_by_id_db") as mock_discord,
     ):
-        mock_select.return_value = Result(ResultState.SUCCESS, old)
-        mock_update.return_value = Result(ResultState.SUCCESS, None)
-        result = update_twitch_feature_flags_by_id(5, True, True, True, True, False)
+        mock_twitch.return_value = Result(ResultState.SUCCESS, None)
+        mock_discord.return_value = Result(ResultState.SUCCESS, None)
+        update_twitch_feature_flags_by_id(5, True, True, True, True, can_timer=False)
+        update_discord_feature_flags_by_id(5, True, True, True, True, can_timer=False)
 
-    assert result.state == ResultState.SUCCESS
-    assert result.value is None
-    timers.stop_all_for_scope.assert_called_once_with(TwitchTimerScope(1, "channel"))
-
-
-def test_discord_feature_flag_off_stops_timers(monkeypatch: pytest.MonkeyPatch) -> None:
-    timers = MagicMock()
-    monkeypatch.setattr(PROGRAMM_PARTS, "timers", timers)
-    old = DiscordFeatureFlagsDB(
-        id=5,
-        bot_id=1,
-        can_commands=True,
-        can_alias=True,
-        can_broadcast=True,
-        can_twitch_live=True,
-        can_quote=True,
-        can_timer=True,
-        server_id=10,
-    )
-
-    with (
-        patch("bot.core.discord_feature_flags.select_discord_feature_flags_by_id_db") as mock_select,
-        patch("bot.core.discord_feature_flags.update_discord_feature_flags_by_id_db") as mock_update,
-    ):
-        mock_select.return_value = Result(ResultState.SUCCESS, old)
-        mock_update.return_value = Result(ResultState.SUCCESS, None)
-        result = update_discord_feature_flags_by_id(5, True, True, True, True, False)
-
-    assert result.state == ResultState.SUCCESS
-    assert result.value is None
-    timers.stop_all_for_discord_server.assert_called_once_with(1, 10)
+    assert mock_twitch.call_args.args[1][FIELD_CAN_TIMER] is False
+    assert mock_discord.call_args.args[1][FIELD_CAN_TIMER] is False
+    assert storage.in_scope(TWITCH_SCOPE) == [twitch_timer]
+    assert storage.in_scope(DISCORD_SCOPE) == [discord_timer]
+    storage.cleanup()
 
 
-def test_feature_flag_stays_on_keeps_timers(monkeypatch: pytest.MonkeyPatch) -> None:
-    timers = MagicMock()
-    monkeypatch.setattr(PROGRAMM_PARTS, "timers", timers)
-    old = TwitchFeatureFlagsDB(
-        id=5,
-        bot_id=1,
-        can_commands=True,
-        can_alias=True,
-        can_broadcast=True,
-        can_twitch_live=True,
-        can_quote=True,
-        can_timer=True,
-        channel_name="channel",
-    )
+@pytest.mark.parametrize(("platform", "scope"), [("twitch", TWITCH_SCOPE), ("discord", DISCORD_SCOPE)])
+@pytest.mark.asyncio
+async def test_inactive_feature_only_blocks_start(
+    monkeypatch: pytest.MonkeyPatch, platform: str, scope: TimerScope
+) -> None:
+    storage = TimerStorage(100)
+    monkeypatch.setattr(PROGRAMM_PARTS, "timers", storage)
+    timer = _start(storage, scope, name="pizza", seconds=600)
+    message = _core_message(1, platform)
 
-    with (
-        patch("bot.core.twitch_feature_flags.select_twitch_feature_flags_by_id_db") as mock_select,
-        patch("bot.core.twitch_feature_flags.update_twitch_feature_flags_by_id_db") as mock_update,
-    ):
-        mock_select.return_value = Result(ResultState.SUCCESS, old)
-        mock_update.return_value = Result(ResultState.SUCCESS, None)
-        result = update_twitch_feature_flags_by_id(5, False, True, True, True, True)
+    with patch("bot.core.timer.is_active_timer", return_value=False):
+        started = start_timer_core(message, ["5m"])
+        assert started.state == ResultState.INACTIVE_FEATURE
+        assert started.value is None
+        assert storage.in_scope(scope) == [timer]
 
-    assert result.state == ResultState.SUCCESS
-    assert result.value is None
-    timers.stop_all_for_scope.assert_not_called()
+        timers = get_timers_core(message)
+        assert timers.state == ResultState.SUCCESS
+        assert timers.value == [timer]
+
+        shown = get_timer_core(message, "pizza")
+        assert shown.state == ResultState.SUCCESS
+        assert shown.value is timer
+
+        added = add_timer_duration_core(message, "pizza", "5m")
+        assert added.state == ResultState.SUCCESS
+        assert added.value is timer
+        assert timer.total_seconds == 900
+
+        subbed = sub_timer_duration_core(message, "pizza", "1m")
+        assert subbed.state == ResultState.SUCCESS
+        assert subbed.value is timer
+        assert timer.total_seconds == 840
+
+        stopped = stop_timer_core(message, "pizza")
+        assert stopped.state == ResultState.SUCCESS
+        assert stopped.value is timer
+        assert storage.in_scope(scope) == []
+
+
+# removing a Twitch channel or a Discord server
+
+
+@pytest.mark.asyncio
+async def test_twitch_chat_terminate_stops_timers(monkeypatch: pytest.MonkeyPatch) -> None:
+    storage = TimerStorage(100)
+    monkeypatch.setattr(PROGRAMM_PARTS, "timers", storage)
+    _start(storage, TWITCH_SCOPE)
+    other_channel = _start(storage, OTHER_TWITCH_SCOPE)
+    other_bot = _start(storage, OTHER_BOT_SCOPE)
+
+    client = MagicMock()
+    client.send_message = AsyncMock()
+    await TwitchChat(client, 1, "channel").terminate(MagicMock())
+
+    assert storage.in_scope(TWITCH_SCOPE) == []
+    assert storage.in_scope(OTHER_TWITCH_SCOPE) == [other_channel]
+    assert storage.in_scope(OTHER_BOT_SCOPE) == [other_bot]
+    storage.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_discord_remove_server_stops_timers(monkeypatch: pytest.MonkeyPatch) -> None:
+    storage = TimerStorage(100)
+    monkeypatch.setattr(PROGRAMM_PARTS, "timers", storage)
+    _start(storage, DISCORD_SCOPE)
+    _start(storage, DiscordTimerScope(1, 10, 200))
+    other_server = _start(storage, DiscordTimerScope(1, 11, 100))
+
+    client = DiscordClient(intents=Intents.none(), token="token")
+    server = DiscordServer(1, 10)
+    client.connect_server(server)
+    client.remove_server(server)
+
+    assert storage.count_for_bot(1) == 1
+    assert storage.in_scope(DiscordTimerScope(1, 11, 100)) == [other_server]
+    storage.cleanup()
 
 
 # handler routing and permissions

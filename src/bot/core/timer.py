@@ -187,9 +187,6 @@ def _get_bot_ref(message: ChatMessage) -> Optional[UserRef]:
 
 
 def _get_context(message: ChatMessage) -> Result[_TimerContext]:
-    if not is_active_timer(message):
-        return Result(ResultState.INACTIVE_FEATURE, None)
-
     if PROGRAMM_PARTS.timers is None:
         return Result(ResultState.ERROR, None)
 
@@ -222,6 +219,10 @@ def _resolve_timer(context: _TimerContext, reference: Optional[str]) -> Result[T
 
 
 def start_timer(message: ChatMessage, arguments: list[str]) -> Result[Timer]:
+    # The feature flag only blocks new timers. Running timers continue and can still be shown, changed and stopped.
+    if not is_active_timer(message):
+        return Result(ResultState.INACTIVE_FEATURE, None)
+
     context = _get_context(message)
     if context.state.fail or context.value is None:
         return context.cast_to(Timer)
