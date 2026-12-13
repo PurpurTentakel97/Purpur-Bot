@@ -10,6 +10,7 @@ from discord import Client
 from bot.chat.discord_server import DiscordServer
 from bot.chat.types.message import ChatMessage
 from bot.core.app_context import APP_CONTEXT
+from bot.core.types.programm_parts import PROGRAMM_PARTS
 from bot.core.types.twitch_online_message import TwitchOnlineMessage
 from bot.helpers.log import LogLevel
 from bot.helpers.log import log_discord
@@ -53,6 +54,8 @@ class DiscordClient(Client):
         log_discord(LogLevel.INFO, f"Server {server.server_id} initialized.")
 
     def remove_server(self, server: DiscordServer) -> None:
+        if PROGRAMM_PARTS.timers is not None:
+            PROGRAMM_PARTS.timers.stop_all_for_discord_server(server.bot_id, server.server_id)
         del self._servers[server.server_id]
         log_discord(LogLevel.INFO, f"Server {server.server_id} terminated.")
 
@@ -89,6 +92,13 @@ class DiscordClient(Client):
         instance._start()
 
         return instance
+
+    async def send_channel_message(self, channel_id: int, text: str) -> None:
+        # threads are not always cached after a restart
+        channel = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+        if not isinstance(channel, discord.abc.Messageable):
+            raise TypeError(f"Channel {channel_id} is not messageable")
+        await channel.send(text)
 
     async def send_twitch_live_message(self, message: TwitchOnlineMessage) -> None:
         if message.discord_server_id not in self._servers:

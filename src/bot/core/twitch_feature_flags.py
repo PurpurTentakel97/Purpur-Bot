@@ -9,6 +9,7 @@ from bot.database.types.fields import FIELD_CAN_ALIAS
 from bot.database.types.fields import FIELD_CAN_BROADCAST
 from bot.database.types.fields import FIELD_CAN_COMMANDS
 from bot.database.types.fields import FIELD_CAN_QUOTE
+from bot.database.types.fields import FIELD_CAN_TIMER
 
 
 def select_twitch_feature_flags_by_id(feature_flag_id: int) -> Result[TwitchFeatureFlagsDB]:
@@ -20,7 +21,7 @@ def select_twitch_feature_flags_by_channel_name(bot_id: int, channel_name: str) 
 
 
 def update_twitch_feature_flags_by_id(
-    feature_flag_id: int, can_commands: bool, can_alias: bool, can_broadcast: bool, can_quote: bool
+    feature_flag_id: int, can_commands: bool, can_alias: bool, can_broadcast: bool, can_quote: bool, can_timer: bool
 ) -> Result[None]:
     return update_twitch_feature_flags_by_id_db(
         feature_flag_id,
@@ -29,5 +30,6 @@ def update_twitch_feature_flags_by_id(
             FIELD_CAN_ALIAS: can_alias,
             FIELD_CAN_BROADCAST: can_broadcast,
             FIELD_CAN_QUOTE: can_quote,
+            FIELD_CAN_TIMER: can_timer,
         },
     )

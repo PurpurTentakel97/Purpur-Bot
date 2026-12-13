@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from bot.core.helpers.env import get_env_var_as_int_or_default
 from bot.core.helpers.env import get_env_var_as_log_level_or_default
+from bot.core.helpers.env import get_env_var_as_positive_int_or_default
 from bot.core.helpers.env import get_env_var_or_default
 from bot.core.helpers.env import get_env_var_or_rise
 from bot.core.types.environment_state import Environment
@@ -81,6 +82,8 @@ class AppContext:
         quote_response_cooldown_in_seconds: int,
         console_log_level: LogLevel,
         file_log_level: LogLevel,
+        max_timers_per_bot: int,
+        max_mentions_per_timer: int,
     ) -> None:
         self.discord_token: OptionalAppContextEntry[str] = OptionalAppContextEntry(discord_token)
         self.discord_client_id: OptionalAppContextEntry[str] = OptionalAppContextEntry(discord_client_id)
@@ -112,6 +115,8 @@ class AppContext:
         )
         self.console_log_level: AppContextEntry[LogLevel] = AppContextEntry(console_log_level)
         self.file_log_level: AppContextEntry[LogLevel] = AppContextEntry(file_log_level)
+        self.max_timers_per_bot: AppContextEntry[int] = AppContextEntry(max_timers_per_bot)
+        self.max_mentions_per_timer: AppContextEntry[int] = AppContextEntry(max_mentions_per_timer)
 
     def update_twitch_tokens(self, new_access_token: str, new_refresh_token: str) -> None:
         self.twitch_tokens.set_value(TwitchTokens(new_access_token, new_refresh_token))
@@ -197,4 +202,6 @@ APP_CONTEXT = AppContext(
     quote_response_cooldown_in_seconds=get_env_var_as_int_or_default("QUOTE_RESPONSE_COOLDOWN_IN_SECONDS", 18000),
     console_log_level=get_env_var_as_log_level_or_default("CONSOLE_LOG_LEVEL", LogLevel.INFO),
     file_log_level=get_env_var_as_log_level_or_default("FILE_LOG_LEVEL", LogLevel.ERROR),
+    max_timers_per_bot=get_env_var_as_positive_int_or_default("MAX_TIMERS_PER_BOT", 100),
+    max_mentions_per_timer=get_env_var_as_positive_int_or_default("MAX_MENTIONS_PER_TIMER", 20),
 )

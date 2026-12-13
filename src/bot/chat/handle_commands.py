@@ -27,10 +27,20 @@ from bot.core.counter import reset_counter as reset_counter_core
 from bot.core.counter import save_counter as save_counter_core
 from bot.core.quote import get_quote
 from bot.core.quote import save_quote_by_message
+from bot.core.timer import add_timer_duration as add_timer_duration_core
+from bot.core.timer import format_timer_details
+from bot.core.timer import format_timer_list
+from bot.core.timer import get_timer as get_timer_core
+from bot.core.timer import get_timers as get_timers_core
+from bot.core.timer import max_message_length
+from bot.core.timer import start_timer as start_timer_core
+from bot.core.timer import stop_timer as stop_timer_core
+from bot.core.timer import sub_timer_duration as sub_timer_duration_core
 from bot.core.types.cooldown import CommandCooldownKey
 from bot.core.types.permission_level import PermissionLevel
 from bot.core.types.programm_parts import PROGRAMM_PARTS
 from bot.core.types.result import ResultState
+from bot.core.types.timer import format_duration
 from bot.database.types.feature_flags import FeatureFlagsDB
 from bot.helpers.log import LogLevel
 from bot.helpers.log import log_default
@@ -72,6 +82,24 @@ def _result_lookup(state: ResultState) -> str:
                 "The alias itself can be split into several parts."
                 + "Use only aliases that consist of letters or numbers."
             )
+        case ResultState.INVALID_DURATION:
+            return "invalid duration. Use e.g. '10' (minutes), '90s', '5m' or '1h30m'."
+        case ResultState.DURATION_TOO_SHORT:
+            return "the duration must be at least 1 second."
+        case ResultState.INVALID_TIMER_NAME:
+            return "invalid name. A name must not be a number, a duration or a mention."
+        case ResultState.TOO_MANY_ARGUMENTS:
+            return "too many arguments. Use '[name] <duration>' plus optional mentions."
+        case ResultState.TOO_MANY_MENTIONS:
+            return "too many mentions."
+        case ResultState.TIMER_LIMIT_REACHED:
+            return "the maximum number of running timers is reached."
+        case ResultState.NO_TIMERS:
+            return "there are no running timers."
+        case ResultState.AMBIGUOUS_TIMER:
+            return "multiple timers, specify an id or name."
+        case ResultState.REDUCTION_TOO_LARGE:
+            return "the timer would end immediately. Use '!timer stop' instead."
 
         case _:
             return "internal error"
@@ -370,6 +398,54 @@ async def handle_build_in_command(message: ChatMessage, feature_flags: FeatureFl
                     "Invalid command format. Use '!alias add|edit_name|edit_message|remove <alias> <new_value>'"
                 )
 
+            # timer
+            # all timer commands follow `!timer <action> [id|name] <duration>`
+            case ["!timer", "start", _, *_]:
+                arguments = tokens[2:]
+                result = start_timer_core(message, arguments)
+                if result.state.success and result.value is not None:
+                    return message.to_response_message(
+                        f"Timer {result.value.label} started ({format_duration(result.value.total_seconds)})."
+                    )
+                return message.to_response_message(f"Failed to start timer: {_result_lookup(result.state)}")
+
+            case ["!timer", "stop", *_]:
+                reference = tokens[2] if len(tokens) > 2 else None
+                result = stop_timer_core(message, reference)
+                if result.state.success and result.value is not None:
+                    return message.to_response_message(f"Timer {result.value.label} stopped.")
+                return message.to_response_message(f"Failed to stop timer: {_result_lookup(result.state)}")
+
+            case ["!timer", "add", _, *_]:
+                # with two arguments the first one is the id|name, with one argument it is the duration
+                reference = tokens[2] if len(tokens) > 3 else None
+                duration = tokens[3] if len(tokens) > 3 else tokens[2]
+                result = add_timer_duration_core(message, reference, duration)
+                if result.state.success and result.value is not None:
+                    return message.to_response_message(
+                        f"Timer {result.value.label} extended."
+                        + f" Remaining: {format_duration(result.value.remaining_seconds)}."
+                    )
+                return message.to_response_message(f"Failed to extend timer: {_result_lookup(result.state)}")
+
+            case ["!timer", "sub", _, *_]:
+                # with two arguments the first one is the id|name, with one argument it is the duration
+                reference = tokens[2] if len(tokens) > 3 else None
+                duration = tokens[3] if len(tokens) > 3 else tokens[2]
+                result = sub_timer_duration_core(message, reference, duration)
+                if result.state.success and result.value is not None:
+                    return message.to_response_message(
+                        f"Timer {result.value.label} shortened."
+                        + f" Remaining: {format_duration(result.value.remaining_seconds)}."
+                    )
+                return message.to_response_message(f"Failed to shorten timer: {_result_lookup(result.state)}")
+
+            case ["!timer", "start" | "add" | "sub", *_]:
+                return message.to_response_message(
+                    "Invalid command format. Use '!timer start [name] <duration> [@mentions]'"
+                    + " or '!timer add|sub [id|name] <duration>'"
+                )
+
             case _:
                 pass
 
@@ -396,6 +472,32 @@ async def handle_build_in_command(message: ChatMessage, feature_flags: FeatureFl
             if result.state.success and result.value is not None:
                 return message.to_response_message(result.value)
             return message.to_response_message(f"Failed to get quote: {_result_lookup(result.state)}")
+
+        # timer
+        case ["!timer", "show"]:
+            result = get_timers_core(message)
+            if result.state.success and result.value is not None:
+                return message.to_response_message(format_timer_list(result.value, max_message_length(message)))
+            return message.to_response_message(f"Failed to show timers: {_result_lookup(result.state)}")
+
+        case ["!timer", "show", reference, *_]:
+            reference = tokens[2]
+            result = get_timer_core(message, reference)
+            if result.state.success and result.value is not None:
+                return message.to_response_message(format_timer_details(result.value))
+            return message.to_response_message(f"Failed to show timer: {_result_lookup(result.state)}")
+
+        case ["!timer", "start" | "stop" | "add" | "sub", *_]:
+            return message.to_response_message(
+                "You are not allowed to use this command. This command has "
+                + f"{PermissionLevel.SPECIAL_USER.name} permission level."
+            )
+
+        case ["!timer", *_]:
+            return message.to_response_message(
+                "Invalid command format. Use '!timer show [id|name]'"
+                + " or '!timer start|stop|add|sub ...' (special users only)"
+            )
 
         case ["!coms", *_]:
             url = f"https://purpur-bot.coder2k.net/view/{message.bot_id}"

@@ -29,6 +29,25 @@ def get_env_var_as_int_or_default[T](key: str, default: T) -> T | int:
     return int(value.strip())
 
 
+def get_env_var_as_positive_int_or_default(key: str, default: int) -> int:
+    value = os.getenv(key)
+    if value is None or not value.strip():
+        log_default(LogLevel.INFO, f"Environment variable '{key}' is not set, using default '{default}'")
+        return default
+
+    try:
+        number = int(value.strip())
+    except ValueError:
+        log_default(LogLevel.WARNING, f"Invalid {key} '{value}', falling back to '{default}'")
+        return default
+
+    if number < 1:
+        log_default(LogLevel.WARNING, f"Invalid {key} '{value}' (must be at least 1), falling back to '{default}'")
+        return default
+
+    return number
+
+
 def get_env_var_as_log_level_or_default(key: str, default: LogLevel) -> LogLevel:
     value = os.getenv(key)
     if value is None or not value.strip():

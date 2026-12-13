@@ -12,6 +12,7 @@ from bot.database.types.feature_flags import DiscordFeatureFlagsDB
 from bot.database.types.fields import FIELD_CAN_ALIAS
 from bot.database.types.fields import FIELD_CAN_COMMANDS
 from bot.database.types.fields import FIELD_CAN_QUOTE
+from bot.database.types.fields import FIELD_CAN_TIMER
 from bot.database.types.fields import FIELD_CAN_TWITCH_LIVE
 
 
@@ -24,7 +25,12 @@ def select_discord_feature_flags_by_server_id(bot_id: int, server_id: int) -> Re
 
 
 def update_discord_feature_flags_by_id(
-    feature_flag_id: int, can_commands: bool, can_alias: bool, can_twitch_live: bool, can_quote: bool
+    feature_flag_id: int,
+    can_commands: bool,
+    can_alias: bool,
+    can_twitch_live: bool,
+    can_quote: bool,
+    can_timer: bool,
 ) -> Result[None]:
     return update_discord_feature_flags_by_id_db(
         feature_flag_id,
@@ -33,5 +39,6 @@ def update_discord_feature_flags_by_id(
             FIELD_CAN_ALIAS: can_alias,
             FIELD_CAN_TWITCH_LIVE: can_twitch_live,
             FIELD_CAN_QUOTE: can_quote,
+            FIELD_CAN_TIMER: can_timer,
         },
     )

@@ -18,12 +18,18 @@ os.environ.setdefault("QUOTE_RESPONSE_COOLDOWN_IN_SECONDS", "3600")
 os.environ.setdefault("CONSOLE_LOG_LEVEL", "WARNING")
 os.environ.setdefault("FILE_LOG_LEVEL", "ERROR")
 
+import shutil  # noqa: E402
+from collections.abc import Generator  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import pytest  # noqa: E402
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
 
 from bot.core.types.cooldown import CooldownsWrapper  # noqa: E402
 from bot.core.types.programm_parts import PROGRAMM_PARTS  # noqa: E402
+from bot.database.database import Database  # noqa: E402
+from bot.database.types.fields import TABLE_BOT_CONFIG_NAME  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -39,3 +45,35 @@ def _isolate_log_file(  # pyright: ignore [reportUnusedFunction]
 ) -> None:
     # Keep every test from appending to the real data/log.txt.
     monkeypatch.setattr("bot.helpers.log._LOG_FILE_PATH", tmp_path / "log.txt")
+
+
+@pytest.fixture(scope="session")
+def migrated_database_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    # Runs the real migrations once, so the tests use the same schema as production.
+    path = tmp_path_factory.mktemp("database") / "template.db"
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).parents[2] / "migrations"))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
+    command.upgrade(config, "head")
+    return path
+
+
+@pytest.fixture
+def database(
+    migrated_database_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Generator[Database, None, None]:
+    """A fresh, fully migrated database with the bots 1 and 2, available via `PROGRAMM_PARTS.database`."""
+    path = tmp_path / "bot.db"
+    shutil.copy(migrated_database_path, path)
+    monkeypatch.setattr("bot.database.database.DATABASE_PATH", path)
+
+    instance = Database.create()
+    assert instance is not None
+    monkeypatch.setattr(PROGRAMM_PARTS, "_database", instance)
+    for bot_id in (1, 2):
+        result = instance.insert(TABLE_BOT_CONFIG_NAME, {"id": bot_id, "twitch_user_id": f"user_{bot_id}"})
+        assert result.state.success
+        assert result.value == bot_id
+
+    yield instance
+    instance.close()

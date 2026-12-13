@@ -30,6 +30,15 @@ class ResultState(Enum):
     INACTIVE_FEATURE = auto()
     PERMISSION_DENIED = auto()
     SPLITTABLE_ALIAS = auto()
+    INVALID_DURATION = auto()
+    DURATION_TOO_SHORT = auto()
+    INVALID_TIMER_NAME = auto()
+    TOO_MANY_ARGUMENTS = auto()
+    TOO_MANY_MENTIONS = auto()
+    TIMER_LIMIT_REACHED = auto()
+    NO_TIMERS = auto()
+    AMBIGUOUS_TIMER = auto()
+    REDUCTION_TOO_LARGE = auto()
 
     @property
     def success(self) -> bool:

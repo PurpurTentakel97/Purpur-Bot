@@ -209,6 +209,7 @@ async def dashboard_discord_feature_flag_update(
     can_alias: Annotated[bool, Form()] = False,
     can_twitch_live: Annotated[bool, Form()] = False,
     can_quote: Annotated[bool, Form()] = False,
+    can_timer: Annotated[bool, Form()] = False,
 ) -> RedirectResponse:
     result = update_discord_feature_flags_by_id_core(
         feature_flags.id,
@@ -216,6 +217,7 @@ async def dashboard_discord_feature_flag_update(
         can_alias,
         can_twitch_live,
         can_quote,
+        can_timer,
     )
 
     if result.state.fail:

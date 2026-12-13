@@ -189,6 +189,8 @@ def test_app_context_update_twitch_tokens(tmp_path: Path) -> None:
             quote_response_cooldown_in_seconds=3600,
             console_log_level=LogLevel.WARNING,
             file_log_level=LogLevel.ERROR,
+            max_timers_per_bot=100,
+            max_mentions_per_timer=20,
         )
 
         ctx.update_twitch_tokens("new_access", "new_refresh")

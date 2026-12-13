@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from bot.core.twitch_event_hub import TwitchEventHub
     from bot.core.types.broadcast_message_storrage import BroadcastMessageStorage
     from bot.core.types.cooldown import CooldownsWrapper
+    from bot.core.types.timer_storage import TimerStorage
     from bot.database.database import Database
 
 
@@ -19,6 +20,7 @@ class ProgramParts:
     event_hub: Optional["TwitchEventHub"] = None
     _database: Optional["Database"] = None
     broadcast: Optional["BroadcastMessageStorage"] = None
+    timers: Optional["TimerStorage"] = None
     _cooldowns: Optional["CooldownsWrapper"] = None
 
     @property

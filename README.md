@@ -115,6 +115,27 @@ The bot displays quotes across all platforms, but platform-specific features, li
 message.
 When you tag a user to get a specific quote, this will still be plattform specific.
 
+### Timer:
+
+VIPs can start timers in a chat. When a timer is over, the bot posts a message in the same chat and mentions the
+starter and all users that were mentioned when the timer was started.
+Timers are scoped per Twitch channel or per Discord channel and get an id (`#1`, `#2`, ...) plus an optional name.
+The ids start at 1 again as soon as no timer is running in that channel.
+Durations can be a plain number (minutes) or a combination of `h`, `m` and `s` without spaces, e.g. `90s`, `5m` or
+`1h30m`.
+All timer commands follow the order `!timer <action> [id|name] <duration>`.
+Mentions can be placed anywhere after `start`. On Discord, replying to a message also mentions its author.
+Timers are stored in the database and continue after a restart of the bot. If a timer ended while the bot was offline,
+the message is sent as soon as the bot is connected to the chat again.
+Note: Turning the timer feature off in the web interface only prevents new timers. Running timers continue and can still
+be shown, changed and stopped.
+Note: Removing or disabling a Twitch channel, a Discord server or a bot stops all of its running timers.
+
+The following values can be changed in the .env file:
+
+- `MAX_TIMERS_PER_BOT`: maximum number of running timers per bot (default: 100)
+- `MAX_MENTIONS_PER_TIMER`: maximum number of mentioned users per timer (default: 20)
+
 ## Permission Levels:
 
 ### general Permission Levels:
@@ -176,6 +197,13 @@ When you tag a user to get a specific quote, this will still be plattform specif
 | !alias disable \<alias\> *                     | Disables an alias                                                                            | VIP                  |
 | !alias remove \<alias\> *                      | Removes an alias                                                                             | VIP                  |
 | !alias *                                       | Prints a list of dictionary related commands                                                 | VIP                  |
+| !timer start [name] \<duration\> [mentions*]   | Starts a timer. Starter and mentioned users get tagged when the timer is over                | VIP                  |
+| !timer stop [id\|name] *                       | Stops a timer. Without id or name only if exactly one timer is running                       | VIP                  |
+| !timer add [id\|name] \<duration\> *           | Extends a timer. Without id or name only if exactly one timer is running                     | VIP                  |
+| !timer sub [id\|name] \<duration\> *           | Shortens a timer. Without id or name only if exactly one timer is running                    | VIP                  |
+| !timer show                                    | Prints all running timers with their remaining time                                          | User                 |
+| !timer show \<id\|name\> *                     | Prints the elapsed and remaining time of a timer                                             | User                 |
+| !timer *                                       | Prints a list of timer related commands                                                      | User                 |
 | !quote add \<mension user\> <\msg*\>           | Adds a new quote for the mensioned user. Note: The quote gets stored plattform specific      | User                 |
 | !quote <\mension user\> *                      | Prints a random quote from a specific user. Note: This is not working accross plattforms     | User                 |
 | !quote *                                       | Prints a random quote. Note: This is working accross platforms                               | User                 |
