@@ -13,6 +13,7 @@ from bot.core.twitch_event_hub import TwitchEventHub
 from bot.core.types.broadcast_message_storrage import BroadcastMessageStorage
 from bot.core.types.cooldown import CooldownsWrapper
 from bot.core.types.programm_parts import PROGRAMM_PARTS
+from bot.core.types.timer_storage import TimerStorage
 from bot.database.database import Database
 from bot.database.twitch_event_hub import select_all_enabled_twitch_hubs as select_all_enabled_twitch_hubs_db
 from bot.database.types.discord_server import DiscordServerDB
@@ -124,6 +125,10 @@ def _start_broadcast() -> None:
     PROGRAMM_PARTS.broadcast = BroadcastMessageStorage(broadcast_messages.value)
 
 
+def _start_timers() -> None:
+    PROGRAMM_PARTS.timers = TimerStorage(APP_CONTEXT.max_timers_per_bot.value())
+
+
 async def startup_programm() -> None:
     LogLevelConfig.set_all_levels(APP_CONTEXT.console_log_level.value())
     LogLevelConfig.file.level = APP_CONTEXT.file_log_level.value()
@@ -134,6 +139,7 @@ async def startup_programm() -> None:
     )
 
     _start_cooldowns()
+    _start_timers()
     _start_database()
 
     if PROGRAMM_PARTS.database_unwrapped() is None:

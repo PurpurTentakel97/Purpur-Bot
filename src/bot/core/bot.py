@@ -4,6 +4,7 @@ from bot.chat.on_demand import stop_all_discord_bots_from_bot
 from bot.chat.on_demand import stop_all_twitch_bots_from_bot
 from bot.core.helpers.string import name_for_db
 from bot.core.helpers.string import strip_for_db
+from bot.core.types.programm_parts import PROGRAMM_PARTS
 from bot.core.types.result import Result
 from bot.database.bot import delete_bot as delete_bot_db
 from bot.database.bot import insert_bot as insert_bot_db
@@ -14,6 +15,13 @@ from bot.database.bot import update_bot as update_bot_db
 from bot.database.types.bot_config import BotConfigDB
 from bot.database.types.fields import FIELD_BOT_NAME
 from bot.database.types.fields import FIELD_ENABLED
+
+
+def _stop_all_timers_from_bot(bot_id: int) -> None:
+    if PROGRAMM_PARTS.timers is None:
+        return
+
+    PROGRAMM_PARTS.timers.stop_all_for_bot(bot_id)
 
 
 def get_all_active_bots() -> Result[list[BotConfigDB]]:
@@ -46,6 +54,7 @@ async def update_bot_enabled_by_id(bot_id: int, enabled: bool) -> Result[None]:
         start_all_discord_bots_from_bot(bot_id)
 
     else:
+        _stop_all_timers_from_bot(bot_id)
         await stop_all_twitch_bots_from_bot(bot_id)
         await stop_all_discord_bots_from_bot(bot_id)
 
@@ -53,6 +62,7 @@ async def update_bot_enabled_by_id(bot_id: int, enabled: bool) -> Result[None]:
 
 
 async def delete_bot(bot_id: int) -> Result[None]:
+    _stop_all_timers_from_bot(bot_id)
     await stop_all_twitch_bots_from_bot(bot_id)
     await stop_all_discord_bots_from_bot(bot_id)
 

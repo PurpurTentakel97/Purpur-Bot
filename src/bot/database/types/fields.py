@@ -48,6 +48,7 @@ FIELD_CAN_ALIAS: Final = "can_alias"
 FIELD_CAN_BROADCAST = "can_broadcast"
 FIELD_CAN_TWITCH_LIVE: Final = "can_twitch_live"
 FIELD_CAN_QUOTE: Final = "can_quote"
+FIELD_CAN_TIMER: Final = "can_timer"
 
 FIELD_ACCESS_TOKEN: Final = "access_token"
 FIELD_REFRESH_TOKEN: Final = "refresh_token"

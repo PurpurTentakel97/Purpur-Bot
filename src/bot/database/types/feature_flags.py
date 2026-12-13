@@ -9,6 +9,7 @@ class FeatureFlagsDB(BaseModel):
     can_broadcast: bool
     can_twitch_live: bool
     can_quote: bool
+    can_timer: bool
 
 
 class TwitchFeatureFlagsDB(FeatureFlagsDB):

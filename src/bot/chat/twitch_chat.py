@@ -16,6 +16,8 @@ from bot.chat.types.message_response import ChatMessageResponse
 from bot.chat.types.user_ref import TwitchUserRef
 from bot.chat.types.user_ref import UserRef
 from bot.core.types.permission_level import PermissionLevel
+from bot.core.types.programm_parts import PROGRAMM_PARTS
+from bot.core.types.timer import TwitchTimerScope
 from bot.helpers.log import LogLevel
 from bot.helpers.log import log_twitch
 
@@ -60,6 +62,8 @@ class TwitchChat(Chat):
         return instance
 
     async def terminate(self, twitch: TwitchClient) -> None:
+        if PROGRAMM_PARTS.timers is not None:
+            PROGRAMM_PARTS.timers.stop_all_for_scope(TwitchTimerScope(self.bot_id, self.channel_name))
         await self.send_broadcast_message("Tentakel Bot left")
         self.chat.stop()
         twitch.disconnect_chat(self)
