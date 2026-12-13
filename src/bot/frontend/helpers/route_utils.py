@@ -1,6 +1,7 @@
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 from typing import Final
 
 import jwt
@@ -15,6 +16,10 @@ from bot.helpers.log import LogProgram
 from bot.helpers.log import log_exception
 
 
+def _add_current_time(_: Request) -> dict[str, Any]:
+    return {"now": datetime.now()}
+
+
 @lru_cache
 def get_templates() -> Jinja2Templates:
     path = Path(__file__).parent.parent / "templates"
@@ -22,9 +27,7 @@ def get_templates() -> Jinja2Templates:
     if not path.exists():
         raise FileNotFoundError(f"Templates directory not found: {path}")
 
-    templates = Jinja2Templates(directory=path)
-    templates.env.globals["now"] = datetime.now()  # pyright: ignore [reportUnknownMemberType]
-    return templates
+    return Jinja2Templates(directory=path, context_processors=[_add_current_time])
 
 
 def get_twitch_session_cookie(request: Request) -> TwitchSessionCookie | None:
