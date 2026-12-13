@@ -42,6 +42,7 @@ def mock_feature_flags() -> FeatureFlagsDB:
         can_broadcast=True,
         can_twitch_live=True,
         can_quote=True,
+        can_timer=True,
     )
 
 

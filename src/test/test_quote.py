@@ -71,6 +71,7 @@ def mock_feature_flags() -> Generator[tuple[MagicMock, MagicMock], None, None]:
             can_broadcast=True,
             can_twitch_live=True,
             can_quote=True,
+            can_timer=True,
         )
         mock_twitch_flags.return_value = Result(ResultState.SUCCESS, flags)
         mock_discord_flags.return_value = Result(ResultState.SUCCESS, flags)
@@ -382,6 +383,7 @@ async def test_quote_disabled_twitch(
             can_broadcast=True,
             can_twitch_live=True,
             can_quote=False,
+            can_timer=True,
         ),
     )
 
@@ -404,6 +406,7 @@ async def test_quote_disabled_discord(
             can_broadcast=True,
             can_twitch_live=True,
             can_quote=False,
+            can_timer=True,
         ),
     )
 
