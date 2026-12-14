@@ -180,7 +180,7 @@ async def test_stop_deletes_only_this_timer_and_its_mentions(storage: TimerStora
 @pytest.mark.asyncio
 async def test_expiry_deletes_stored_timer(storage: TimerStorage) -> None:
     timer = _start(storage, seconds=100, mentions=[BOB])
-    timer.started_at -= 99.9
+    timer.started_at -= 99
     storage.shift(timer, 0)
     assert timer.task is not None
     await timer.task
