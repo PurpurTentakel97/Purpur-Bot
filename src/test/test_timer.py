@@ -390,7 +390,7 @@ async def test_storage_expiry_sends_message_and_removes_timer() -> None:
     timer = _start(storage, name="pizza", seconds=100, sender=sender, mentions=[TwitchUserRef("alice")])
 
     # pretend the timer is almost over and let shift pick up the new end
-    timer.started_at -= 99.9
+    timer.started_at -= 99
     result = storage.shift(timer, 0)
     assert result.state == ResultState.SUCCESS
     assert result.value is timer
