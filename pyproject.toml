@@ -9,7 +9,6 @@ dependencies = [
     "twitchapi>=4.6.1",
     "dotenv>=0.9.9",
     "pydantic>=2.14.4",
-    "authlib>=1.9.11",
     "httpx>=0.29.0",
     "fastapi[standard]>=0.167.0",
     "fastapi-decorators>=1.0.20",
