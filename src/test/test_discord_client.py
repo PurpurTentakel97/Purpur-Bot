@@ -130,7 +130,7 @@ async def test_on_message_server_not_found(discord_client: DiscordClient) -> Non
 
         with patch("bot.chat.discord_client.log_discord") as mock_log:
             await discord_client.on_message(mock_message)
-            # Should log error and debug message
+            # Should log the unknown server and the message
             log_messages = [call[0][1] for call in mock_log.call_args_list]
             assert any("Server 999" in msg and "not found" in msg for msg in log_messages)
             assert any("999 | server_user: server_content" in msg for msg in log_messages)

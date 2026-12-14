@@ -164,7 +164,7 @@ class DiscordClient(Client):
 
         if incoming_server_id not in self._servers:
             log_discord(
-                LogLevel.ERROR,
+                LogLevel.INFO,
                 f"Server {incoming_server_id} ({type(incoming_server_id)}) not found in chats. "
                 + f"Available: {list(self._servers.keys())}",
             )
