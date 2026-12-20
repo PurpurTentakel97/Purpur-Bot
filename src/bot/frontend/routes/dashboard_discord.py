@@ -26,6 +26,7 @@ from bot.core.twitch_event_hub_management import (
     send_test_twitch_event_hub_entry as send_test_twitch_event_hub_entry_core,
 )
 from bot.core.twitch_event_hub_management import update_twitch_event_hub as update_twitch_event_hub_core
+from bot.core.types.permission_level import PermissionLevel
 from bot.database.twitch_event_hub import (
     select_twitch_event_hubs_by_server_id as select_twitch_event_hubs_by_server_id_db,
 )
@@ -196,6 +197,7 @@ async def dashboard_discord_server(
             "channel_names": channel_names,
             "broadcaster_names": broadcaster_names,
             "broadcaster_logins": broadcaster_logins,
+            "permission_levels": PermissionLevel.get_all_dto(),
         },
     )
 
@@ -210,6 +212,10 @@ async def dashboard_discord_feature_flag_update(
     can_twitch_live: Annotated[bool, Form()] = False,
     can_quote: Annotated[bool, Form()] = False,
     can_timer: Annotated[bool, Form()] = False,
+    command_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.SPECIAL_USER,
+    alias_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.SPECIAL_USER,
+    quote_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.USER,
+    timer_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.SPECIAL_USER,
 ) -> RedirectResponse:
     result = update_discord_feature_flags_by_id_core(
         feature_flags.id,
@@ -218,6 +224,10 @@ async def dashboard_discord_feature_flag_update(
         can_twitch_live,
         can_quote,
         can_timer,
+        command_access_level,
+        alias_access_level,
+        quote_access_level,
+        timer_access_level,
     )
 
     if result.state.fail:

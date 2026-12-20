@@ -117,8 +117,9 @@ When you tag a user to get a specific quote, this will still be plattform specif
 
 ### Timer:
 
-VIPs can start timers in a chat. When a timer is over, the bot posts a message in the same chat. If no mentions were
-given when the timer was started, the starter is mentioned; otherwise only the mentioned users are mentioned.
+VIPs (configurable, see [Access Levels](#access-levels-for-build-in-commands)) can start timers in a chat. When a
+timer is over, the bot posts a message in the same chat. If no mentions were given when the timer was started, the
+starter is mentioned; otherwise only the mentioned users are mentioned.
 Timers are scoped per Twitch channel or per Discord channel and get an id (`#1`, `#2`, ...) plus an optional name.
 The ids start at 1 again as soon as no timer is running in that channel.
 Durations can be a plain number (minutes) or a combination of `h`, `m` and `s` without spaces, e.g. `90s`, `5m` or
@@ -161,6 +162,27 @@ The following values can be changed in the .env file:
 - Special User: Server Member with "vip" or "VIP" role
 - User: anyone else
 
+### Access Levels for build in commands:
+
+The minimum permission level of most build in commands can be set per Twitch channel and per Discord server in the
+web interface. Each feature card has its own access level next to its on/off switch:
+
+| Feature card | Commands                          | Default |
+|--------------|-----------------------------------|---------|
+| Commands     | `!com`, `!counter`                | VIP     |
+| Aliases      | `!alias`                          | VIP     |
+| Quotes       | `!quote add`                      | User    |
+| Timer        | `!clock` (except `!clock show`)   | VIP     |
+
+Note: Counters do not have their own settings. They use the settings of the "Commands" card: turning commands off
+also turns `!counter` off, and the access level of commands also applies to `!counter`.
+Note: `!clock show` is available for everyone, regardless of the access level and even if the timer feature is turned
+off.
+Note: Getting quotes (`!quote` and `!quote <user>`) is available for everyone, regardless of the access level. Turning
+the quote feature off turns all quote commands off.
+Note: `!title`, `!game` and `!tags` always require the Moderator level. `!coms` and `!help` are always available for
+everyone.
+
 ## Build in Commands:
 
 - '*' -> ignores all remaining words
@@ -172,39 +194,39 @@ The following values can be changed in the .env file:
 | !title \<title*\>                              | Sets the Twitch Title from the Chat it was send in. Note: Max 140 Characters                 | Mod                  |
 | !game \<category*\>                            | Sets the Twitch Category from the Chat it was send in.                                       | Mod                  |
 | !tags \<tags*\>                                | Sets the Twitch Tags from the Chat it was send in. Note: max 10 Tags with max 25. Characters | Mod                  |
-| !com add \<name\> \<message*\>                 | Adds a custom command (this will add a counter if one is added)                              | VIP                  |
-| !com edit_name \<old_name\> \<new_name\> *     | Edits a custom command name                                                                  | VIP                  |
-| !com edit_message \<name\> \<message*\>        | Edits a custom command message (this will add a counter if one is added)                     | VIP                  |
-| !com enable \<name\> *                         | Enables a custom command                                                                     | VIP                  |
-| !com disable \<name\> *                        | Disables a custom command                                                                    | VIP                  |
-| !com remove \<name\> *                         | Deletes a custom command                                                                     | VIP                  |
-| !com *                                         | prints a list of command related commands                                                    | VIP                  |
-| !counter add \<name\> *                        | Adds a counter and initialze it with 0                                                       | VIP                  |
-| !counter reset \<name\> *                      | Resets a counter to 0                                                                        | VIP                  |
-| !counter show \<name\> *                       | Prints the current value of a counter                                                        | VIP                  |
-| !counter edit_name \<old_name\> \<new_name\> * | Sets a new name for a counter                                                                | VIP                  |
-| !counter edit_count \<name\> \<value\> *       | Sets the count of a counter to a specified value                                             | VIP                  |
-| !counter increment \<name\> *                  | Increments a counter by 1                                                                    | VIP                  |
-| !counter increment_by \<name\> \<value\> *     | Increments a counter by a specified value                                                    | VIP                  |
-| !counter decrement \<name\> *                  | Decrements a counter by 1                                                                    | VIP                  |
-| !counter decrement_by \<name\> \<value\> *     | Decrements a counter by a specified value                                                    | VIP                  |
-| !counter remove \<name\> *                     | Removes a counter if it is unused                                                            | VIP                  |
-| !counter *                                     | Prints a list of counter related commands                                                    | VIP                  |
-| !alias add \<alias\> \<message*\>              | Adds an alias                                                                                | VIP                  |
-| !alias edit_name \<old_alias\> \<new_alias\> * | Edits an alias                                                                               | VIP                  |
-| !alias edit_message \<alias\> \<message*\>     | Edits an alias message                                                                       | VIP                  |
-| !alias enable \<alias\> *                      | Enables an alias                                                                             | VIP                  |
-| !alias disable \<alias\> *                     | Disables an alias                                                                            | VIP                  |
-| !alias remove \<alias\> *                      | Removes an alias                                                                             | VIP                  |
-| !alias *                                       | Prints a list of dictionary related commands                                                 | VIP                  |
-| !clock start [name] \<duration\> [mentions*]   | Starts a timer. Mentioned users get tagged when the timer is over, else the starter           | VIP                  |
-| !clock stop [id\|name] *                       | Stops a timer. Without id or name only if exactly one timer is running                       | VIP                  |
-| !clock add [id\|name] \<duration\> *           | Extends a timer. Without id or name only if exactly one timer is running                     | VIP                  |
-| !clock sub [id\|name] \<duration\> *           | Shortens a timer. Without id or name only if exactly one timer is running                    | VIP                  |
+| !com add \<name\> \<message*\>                 | Adds a custom command (this will add a counter if one is added)                              | VIP (configurable)   |
+| !com edit_name \<old_name\> \<new_name\> *     | Edits a custom command name                                                                  | VIP (configurable)   |
+| !com edit_message \<name\> \<message*\>        | Edits a custom command message (this will add a counter if one is added)                     | VIP (configurable)   |
+| !com enable \<name\> *                         | Enables a custom command                                                                     | VIP (configurable)   |
+| !com disable \<name\> *                        | Disables a custom command                                                                    | VIP (configurable)   |
+| !com remove \<name\> *                         | Deletes a custom command                                                                     | VIP (configurable)   |
+| !com *                                         | Prints a link to the valid command formats                                                   | VIP (configurable)   |
+| !counter add \<name\> *                        | Adds a counter and initialze it with 0                                                       | VIP (configurable)   |
+| !counter reset \<name\> *                      | Resets a counter to 0                                                                        | VIP (configurable)   |
+| !counter show \<name\> *                       | Prints the current value of a counter                                                        | VIP (configurable)   |
+| !counter edit_name \<old_name\> \<new_name\> * | Sets a new name for a counter                                                                | VIP (configurable)   |
+| !counter edit_count \<name\> \<value\> *       | Sets the count of a counter to a specified value                                             | VIP (configurable)   |
+| !counter increment \<name\> *                  | Increments a counter by 1                                                                    | VIP (configurable)   |
+| !counter increment_by \<name\> \<value\> *     | Increments a counter by a specified value                                                    | VIP (configurable)   |
+| !counter decrement \<name\> *                  | Decrements a counter by 1                                                                    | VIP (configurable)   |
+| !counter decrement_by \<name\> \<value\> *     | Decrements a counter by a specified value                                                    | VIP (configurable)   |
+| !counter remove \<name\> *                     | Removes a counter if it is unused                                                            | VIP (configurable)   |
+| !counter *                                     | Prints a link to the valid command formats                                                   | VIP (configurable)   |
+| !alias add \<alias\> \<message*\>              | Adds an alias                                                                                | VIP (configurable)   |
+| !alias edit_name \<old_alias\> \<new_alias\> * | Edits an alias                                                                               | VIP (configurable)   |
+| !alias edit_message \<alias\> \<message*\>     | Edits an alias message                                                                       | VIP (configurable)   |
+| !alias enable \<alias\> *                      | Enables an alias                                                                             | VIP (configurable)   |
+| !alias disable \<alias\> *                     | Disables an alias                                                                            | VIP (configurable)   |
+| !alias remove \<alias\> *                      | Removes an alias                                                                             | VIP (configurable)   |
+| !alias *                                       | Prints a link to the valid command formats                                                   | VIP (configurable)   |
+| !clock start [name] \<duration\> [mentions*]   | Starts a timer. Mentioned users get tagged when the timer is over, else the starter           | VIP (configurable)   |
+| !clock stop [id\|name] *                       | Stops a timer. Without id or name only if exactly one timer is running                       | VIP (configurable)   |
+| !clock add [id\|name] \<duration\> *           | Extends a timer. Without id or name only if exactly one timer is running                     | VIP (configurable)   |
+| !clock sub [id\|name] \<duration\> *           | Shortens a timer. Without id or name only if exactly one timer is running                    | VIP (configurable)   |
 | !clock show                                    | Prints all running timers with their remaining time                                          | User                 |
 | !clock show \<id\|name\> *                     | Prints the elapsed and remaining time of a timer                                             | User                 |
-| !clock *                                       | Prints a list of timer related commands                                                      | User                 |
-| !quote add \<mension user\> <\msg*\>           | Adds a new quote for the mensioned user. Note: The quote gets stored plattform specific      | User                 |
+| !clock *                                       | Prints a link to the valid command formats                                                   | VIP (configurable)   |
+| !quote add \<mension user\> <\msg*\>           | Adds a new quote for the mensioned user. Note: The quote gets stored plattform specific      | User (configurable)  |
 | !quote <\mension user\> *                      | Prints a random quote from a specific user. Note: This is not working accross plattforms     | User                 |
 | !quote *                                       | Prints a random quote. Note: This is working accross platforms                               | User                 |
 | !coms *                                        | Displayes a Link, where all commands etc. gets displayed                                     | User                 |

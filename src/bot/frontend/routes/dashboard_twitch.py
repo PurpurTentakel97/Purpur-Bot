@@ -28,6 +28,7 @@ from bot.core.twitch_feature_flags import (
     select_twitch_feature_flags_by_channel_name as select_twitch_feature_flags_by_channel_name_core,
 )
 from bot.core.twitch_feature_flags import update_twitch_feature_flags_by_id as update_twitch_feature_flags_by_id_core
+from bot.core.types.permission_level import PermissionLevel
 from bot.database.types.bot_config import BotConfigDB
 from bot.database.types.feature_flags import TwitchFeatureFlagsDB
 from bot.database.types.twitch_broadcast_message import TwitchBroadcastMessageDB
@@ -169,6 +170,7 @@ async def dashboard_twitch_channel(
             "feature_flags": twitch_feature_flags.value,
             "broadcast_message": broadcast_message.value,
             "is_broadcast_authorized": is_broadcast_authorized,
+            "permission_levels": PermissionLevel.get_all_dto(),
         },
     )
 
@@ -183,6 +185,10 @@ async def dashboard_twitch_feature_flag_update(
     can_broadcast: Annotated[bool, Form()] = False,
     can_quote: Annotated[bool, Form()] = False,
     can_timer: Annotated[bool, Form()] = False,
+    command_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.SPECIAL_USER,
+    alias_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.SPECIAL_USER,
+    quote_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.USER,
+    timer_access_level: Annotated[PermissionLevel, Form()] = PermissionLevel.SPECIAL_USER,
 ) -> RedirectResponse:
     result = update_twitch_feature_flags_by_id_core(
         feature_flags.id,
@@ -191,6 +197,10 @@ async def dashboard_twitch_feature_flag_update(
         can_broadcast,
         can_quote,
         can_timer,
+        command_access_level,
+        alias_access_level,
+        quote_access_level,
+        timer_access_level,
     )
 
     if result.state.fail:

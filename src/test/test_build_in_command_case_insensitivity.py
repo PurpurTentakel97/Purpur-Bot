@@ -43,6 +43,10 @@ def feature_flags() -> FeatureFlagsDB:
         can_twitch_live=True,
         can_quote=True,
         can_timer=True,
+        command_access_level=PermissionLevel.ADMIN,
+        alias_access_level=PermissionLevel.ADMIN,
+        quote_access_level=PermissionLevel.USER,
+        timer_access_level=PermissionLevel.ADMIN,
     )
 
 
@@ -79,7 +83,7 @@ async def test_com_add_routes_case_insensitively_and_keeps_payload_casing(
         ),
     )
 
-    with patch("bot.chat.handle_commands.save_command_core", return_value=saved) as mock_save:
+    with patch("bot.chat.handle_commands_helper.save_command", return_value=saved) as mock_save:
         await handle_build_in_command(message, feature_flags)
 
     mock_save.assert_called_once_with(1, "MyCmd", "Hallo Welt")
@@ -93,7 +97,7 @@ async def test_counter_increment_by_routes_case_insensitively_and_keeps_name_cas
     message = _message(f"{text} MyCtr 5")
     updated = Result(ResultState.SUCCESS, CounterDB(id=1, bot_id=1, name="myctr", count=5))
 
-    with patch("bot.chat.handle_commands.increment_counter_by_core", return_value=updated) as mock_increment:
+    with patch("bot.chat.handle_commands_helper.increment_counter_by", return_value=updated) as mock_increment:
         await handle_build_in_command(message, feature_flags)
 
     mock_increment.assert_called_once_with(1, "MyCtr", 5)
@@ -110,7 +114,7 @@ async def test_alias_add_routes_case_insensitively_and_keeps_explanation_casing(
         AliasDictEntry(id=1, bot_id=1, alias="myalias", explanation="Some MixedCase Text", enabled=True),
     )
 
-    with patch("bot.chat.handle_commands.add_alias_core", return_value=saved) as mock_add:
+    with patch("bot.chat.handle_commands_helper.add_alias", return_value=saved) as mock_add:
         await handle_build_in_command(message, feature_flags)
 
     mock_add.assert_called_once_with(1, "myAlias", "Some MixedCase Text")
@@ -124,7 +128,7 @@ async def test_quote_add_routes_case_insensitively_and_keeps_payload_casing(
     message = _message(f"{text} @LimQuats says Hi There")
     save_mock = AsyncMock(return_value=Result(ResultState.SUCCESS, 1))
 
-    with patch("bot.chat.handle_commands.save_quote_by_message", new=save_mock):
+    with patch("bot.chat.handle_commands_helper.save_quote_by_message", new=save_mock):
         await handle_build_in_command(message, feature_flags)
 
     save_mock.assert_awaited_once_with("@LimQuats says Hi There", message)
@@ -138,7 +142,7 @@ async def test_quote_lookup_routes_case_insensitively_and_keeps_name_casing(
     message = _message(f"{command_word} @LimQuats")
     get_mock = AsyncMock(return_value=Result(ResultState.SUCCESS, "a quote"))
 
-    with patch("bot.chat.handle_commands.get_quote", new=get_mock):
+    with patch("bot.chat.handle_commands_helper.get_quote", new=get_mock):
         await handle_build_in_command(message, feature_flags)
 
     get_mock.assert_awaited_once_with("@LimQuats", message)

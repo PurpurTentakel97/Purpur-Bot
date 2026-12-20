@@ -10,6 +10,7 @@ import pytest
 from discord.message import Message as DiscordMessage
 from twitchAPI.chat import ChatMessage as TwitchMessage
 
+from bot.chat.handle_commands import handle_build_in_command
 from bot.chat.types.message import ChatMessage
 from bot.chat.types.user_ref import TwitchUserRef
 from bot.core.quote import _pick_quote  # type: ignore[reportPrivateUsage]
@@ -20,6 +21,7 @@ from bot.core.quote import save_quote_by_message
 from bot.core.quote import save_twitch_quote_by_message
 from bot.core.types.cooldown import CooldownsWrapper
 from bot.core.types.cooldown import QuoteCooldownKey
+from bot.core.types.permission_level import PermissionLevel
 from bot.core.types.programm_parts import PROGRAMM_PARTS
 from bot.core.types.result import Result
 from bot.core.types.result import ResultState
@@ -72,6 +74,10 @@ def mock_feature_flags() -> Generator[tuple[MagicMock, MagicMock], None, None]:
             can_twitch_live=True,
             can_quote=True,
             can_timer=True,
+            command_access_level=PermissionLevel.USER,
+            alias_access_level=PermissionLevel.USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.USER,
         )
         mock_twitch_flags.return_value = Result(ResultState.SUCCESS, flags)
         mock_discord_flags.return_value = Result(ResultState.SUCCESS, flags)
@@ -384,6 +390,10 @@ async def test_quote_disabled_twitch(
             can_twitch_live=True,
             can_quote=False,
             can_timer=True,
+            command_access_level=PermissionLevel.USER,
+            alias_access_level=PermissionLevel.USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.USER,
         ),
     )
 
@@ -407,6 +417,10 @@ async def test_quote_disabled_discord(
             can_twitch_live=True,
             can_quote=False,
             can_timer=True,
+            command_access_level=PermissionLevel.USER,
+            alias_access_level=PermissionLevel.USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.USER,
         ),
     )
 
@@ -476,3 +490,80 @@ def test_pick_quote_returns_and_refreshes_oldest_when_all_cached() -> None:
 
     assert chosen.id == 1
     assert cooldown.data[old_key] > stale_ts
+
+
+# handler
+
+
+@pytest.fixture
+def restricted_quote_flags() -> FeatureFlagsDB:
+    return FeatureFlagsDB(
+        id=1,
+        bot_id=1,
+        can_commands=True,
+        can_alias=True,
+        can_broadcast=True,
+        can_twitch_live=True,
+        can_quote=True,
+        can_timer=True,
+        command_access_level=PermissionLevel.SPECIAL_USER,
+        alias_access_level=PermissionLevel.SPECIAL_USER,
+        quote_access_level=PermissionLevel.SPECIAL_USER,
+        timer_access_level=PermissionLevel.SPECIAL_USER,
+    )
+
+
+def _handler_message(text: str, permission_level: PermissionLevel) -> MagicMock:
+    message = MagicMock()
+    message.text = text
+    message.bot_id = 1
+    message.sender_permission_level = permission_level
+    message.to_response_message = lambda text: text  # type: ignore[reportUnknownLambdaType, assignment]
+    return message
+
+
+@pytest.mark.parametrize(("text", "name"), [("!quote", ""), ("!quote @LimQuats", "@LimQuats")])
+@pytest.mark.asyncio
+async def test_handler_get_is_available_below_access_level(
+    restricted_quote_flags: FeatureFlagsDB, text: str, name: str
+) -> None:
+    message = _handler_message(text, PermissionLevel.USER)
+    get_mock = AsyncMock(return_value=Result(ResultState.SUCCESS, "a quote"))
+
+    with patch("bot.chat.handle_commands_helper.get_quote", new=get_mock):
+        response = await handle_build_in_command(message, restricted_quote_flags)
+
+    get_mock.assert_awaited_once_with(name, message)
+    assert response == "a quote"
+
+
+@pytest.mark.asyncio
+async def test_handler_add_requires_access_level(restricted_quote_flags: FeatureFlagsDB) -> None:
+    message = _handler_message("!quote add @LimQuats says hi", PermissionLevel.USER)
+    save_mock = AsyncMock(return_value=Result(ResultState.SUCCESS, 1))
+
+    with patch("bot.chat.handle_commands_helper.save_quote_by_message", new=save_mock):
+        response = await handle_build_in_command(message, restricted_quote_flags)
+
+    save_mock.assert_not_awaited()
+    assert response is not None
+    assert "not allowed" in str(response)
+
+
+@pytest.mark.parametrize("text", ["!quote", "!quote @LimQuats", "!quote add @LimQuats says hi"])
+@pytest.mark.asyncio
+async def test_handler_quotes_are_blocked_when_disabled(restricted_quote_flags: FeatureFlagsDB, text: str) -> None:
+    disabled_flags = restricted_quote_flags.model_copy(update={"can_quote": False})
+    message = _handler_message(text, PermissionLevel.ADMIN)
+    get_mock = AsyncMock()
+    save_mock = AsyncMock()
+
+    with (
+        patch("bot.chat.handle_commands_helper.get_quote", new=get_mock),
+        patch("bot.chat.handle_commands_helper.save_quote_by_message", new=save_mock),
+    ):
+        response = await handle_build_in_command(message, disabled_flags)
+
+    get_mock.assert_not_awaited()
+    save_mock.assert_not_awaited()
+    assert response == "quotes are disabled in this chat."

@@ -14,9 +14,13 @@
         background-color: #333;
         padding: 1.25rem;
         border-radius: 8px;
-        display: flex;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+            "name toggle"
+            "select select";
         align-items: center;
+        gap: 0.5rem;
         border: 1px solid #444;
     }
 
@@ -24,6 +28,15 @@
         margin: 0;
         font-size: 1rem;
         color: #efeff1;
+        grid-area: name;
+    }
+
+    .feature-card .switch {
+        grid-area: toggle;
+    }
+
+    .feature-card select {
+        grid-area: select;
     }
 
     .feature-info p {
@@ -136,6 +149,22 @@
         outline: none;
     }
 
+    .feature-card select {
+        background-color: #222;
+        color: #efeff1;
+        border: 1px solid #444;
+        border-radius: 4px;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.9rem;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .feature-card select:focus {
+        border-color: #5865F2;
+        outline: none;
+    }
+
     .btn {
         padding: 0.4rem 0.8rem;
         border-radius: 4px;
@@ -242,6 +271,13 @@
                         <input type="checkbox" name="can_commands" value="True" {% if feature_flags.can_commands %}checked{% endif %} onchange="this.form.submit()">
                         <span class="slider"></span>
                     </label>
+                    <select name="command_access_level" onchange="this.form.submit()">
+                        {% for permission_level in permission_levels %}
+                            <option value="{{ permission_level.value }}" {% if feature_flags.command_access_level == permission_level.value %}selected{% endif %}>
+                                {{ permission_level.display_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
                 </div>
 
                 <div class="feature-card">
@@ -252,6 +288,13 @@
                         <input type="checkbox" name="can_alias" value="True" {% if feature_flags.can_alias %}checked{% endif %} onchange="this.form.submit()">
                         <span class="slider"></span>
                     </label>
+                    <select name="alias_access_level" onchange="this.form.submit()">
+                        {% for permission_level in permission_levels %}
+                            <option value="{{ permission_level.value }}" {% if feature_flags.alias_access_level == permission_level.value %}selected{% endif %}>
+                                {{ permission_level.display_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
                 </div>
 
                 <div class="feature-card">
@@ -273,6 +316,13 @@
                         <input type="checkbox" name="can_quote" value="True" {% if feature_flags.can_quote %}checked{% endif %} onchange="this.form.submit()">
                         <span class="slider"></span>
                     </label>
+                    <select name="quote_access_level" onchange="this.form.submit()">
+                        {% for permission_level in permission_levels %}
+                            <option value="{{ permission_level.value }}" {% if feature_flags.quote_access_level == permission_level.value %}selected{% endif %}>
+                                {{ permission_level.display_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
                 </div>
 
                 <div class="feature-card">
@@ -283,6 +333,13 @@
                         <input type="checkbox" name="can_timer" value="True" {% if feature_flags.can_timer %}checked{% endif %} onchange="this.form.submit()">
                         <span class="slider"></span>
                     </label>
+                    <select name="timer_access_level" onchange="this.form.submit()">
+                        {% for permission_level in permission_levels %}
+                            <option value="{{ permission_level.value }}" {% if feature_flags.timer_access_level == permission_level.value %}selected{% endif %}>
+                                {{ permission_level.display_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
                 </div>
             </div>
         </form>

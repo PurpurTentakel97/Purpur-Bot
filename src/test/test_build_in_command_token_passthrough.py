@@ -28,6 +28,10 @@ def feature_flags() -> FeatureFlagsDB:
         can_twitch_live=True,
         can_quote=True,
         can_timer=True,
+        command_access_level=PermissionLevel.ADMIN,
+        alias_access_level=PermissionLevel.ADMIN,
+        quote_access_level=PermissionLevel.USER,
+        timer_access_level=PermissionLevel.ADMIN,
     )
 
 
@@ -49,7 +53,7 @@ def _message(text: str) -> MagicMock:
 async def test_identifier_token_is_forwarded_untouched(feature_flags: FeatureFlagsDB) -> None:
     message = _message("!COM enable FoO_Bar-123")
 
-    with patch("bot.chat.handle_commands.enable_command_by_bot_id_core") as mock_core:
+    with patch("bot.chat.handle_commands_helper.enable_command_by_bot_id") as mock_core:
         await handle_build_in_command(message, feature_flags)
 
     mock_core.assert_called_once_with(1, "FoO_Bar-123")
@@ -59,7 +63,7 @@ async def test_identifier_token_is_forwarded_untouched(feature_flags: FeatureFla
 async def test_free_text_payload_is_forwarded_untouched(feature_flags: FeatureFlagsDB) -> None:
     message = _message("!Com ADD greet Hello WORLD, stays MixedCase!")
 
-    with patch("bot.chat.handle_commands.save_command_core") as mock_core:
+    with patch("bot.chat.handle_commands_helper.save_command") as mock_core:
         await handle_build_in_command(message, feature_flags)
 
     mock_core.assert_called_once_with(1, "greet", "Hello WORLD, stays MixedCase!")
@@ -70,7 +74,7 @@ async def test_quote_lookup_name_is_forwarded_untouched(feature_flags: FeatureFl
     message = _message("!QUOTE @LimQuats")
     get_mock = AsyncMock(return_value=Result(ResultState.SUCCESS, "a quote"))
 
-    with patch("bot.chat.handle_commands.get_quote", new=get_mock):
+    with patch("bot.chat.handle_commands_helper.get_quote", new=get_mock):
         await handle_build_in_command(message, feature_flags)
 
     get_mock.assert_awaited_once_with("@LimQuats", message)
