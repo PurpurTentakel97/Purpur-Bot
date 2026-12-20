@@ -58,6 +58,11 @@ FIELD_CAN_TWITCH_LIVE: Final = "can_twitch_live"
 FIELD_CAN_QUOTE: Final = "can_quote"
 FIELD_CAN_TIMER: Final = "can_timer"
 
+FIELD_COMMAND_ACCESS_LEVEL: Final = "command_access_level"
+FIELD_ALIAS_ACCESS_LEVEL: Final = "alias_access_level"
+FIELD_QUOTE_ACCESS_LEVEL: Final = "quote_access_level"
+FIELD_TIMER_ACCESS_LEVEL: Final = "timer_access_level"
+
 FIELD_ACCESS_TOKEN: Final = "access_token"
 FIELD_REFRESH_TOKEN: Final = "refresh_token"
 FIELD_EXPIRES_AT: Final = "expires_at"

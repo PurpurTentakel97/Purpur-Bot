@@ -28,6 +28,10 @@ def feature_flags() -> FeatureFlagsDB:
         can_twitch_live=True,
         can_quote=True,
         can_timer=True,
+        command_access_level=PermissionLevel.ADMIN,
+        alias_access_level=PermissionLevel.ADMIN,
+        quote_access_level=PermissionLevel.USER,
+        timer_access_level=PermissionLevel.ADMIN,
     )
 
 

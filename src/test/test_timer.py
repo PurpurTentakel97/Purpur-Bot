@@ -603,8 +603,30 @@ async def test_turning_feature_flag_off_keeps_timers_running(monkeypatch: pytest
     ):
         mock_twitch.return_value = Result(ResultState.SUCCESS, None)
         mock_discord.return_value = Result(ResultState.SUCCESS, None)
-        update_twitch_feature_flags_by_id(5, True, True, True, True, can_timer=False)
-        update_discord_feature_flags_by_id(5, True, True, True, True, can_timer=False)
+        update_twitch_feature_flags_by_id(
+            5,
+            True,
+            True,
+            True,
+            True,
+            can_timer=False,
+            command_access_level=PermissionLevel.SPECIAL_USER,
+            alias_access_level=PermissionLevel.SPECIAL_USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.SPECIAL_USER,
+        )
+        update_discord_feature_flags_by_id(
+            5,
+            True,
+            True,
+            True,
+            True,
+            can_timer=False,
+            command_access_level=PermissionLevel.SPECIAL_USER,
+            alias_access_level=PermissionLevel.SPECIAL_USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.SPECIAL_USER,
+        )
 
     assert mock_twitch.call_args.args[1][FIELD_CAN_TIMER] is False
     assert mock_discord.call_args.args[1][FIELD_CAN_TIMER] is False
@@ -706,6 +728,10 @@ def feature_flags() -> FeatureFlagsDB:
         can_twitch_live=True,
         can_quote=True,
         can_timer=True,
+        command_access_level=PermissionLevel.SPECIAL_USER,
+        alias_access_level=PermissionLevel.SPECIAL_USER,
+        quote_access_level=PermissionLevel.USER,
+        timer_access_level=PermissionLevel.SPECIAL_USER,
     )
 
 

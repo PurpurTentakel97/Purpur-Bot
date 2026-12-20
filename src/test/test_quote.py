@@ -20,6 +20,7 @@ from bot.core.quote import save_quote_by_message
 from bot.core.quote import save_twitch_quote_by_message
 from bot.core.types.cooldown import CooldownsWrapper
 from bot.core.types.cooldown import QuoteCooldownKey
+from bot.core.types.permission_level import PermissionLevel
 from bot.core.types.programm_parts import PROGRAMM_PARTS
 from bot.core.types.result import Result
 from bot.core.types.result import ResultState
@@ -72,6 +73,10 @@ def mock_feature_flags() -> Generator[tuple[MagicMock, MagicMock], None, None]:
             can_twitch_live=True,
             can_quote=True,
             can_timer=True,
+            command_access_level=PermissionLevel.USER,
+            alias_access_level=PermissionLevel.USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.USER,
         )
         mock_twitch_flags.return_value = Result(ResultState.SUCCESS, flags)
         mock_discord_flags.return_value = Result(ResultState.SUCCESS, flags)
@@ -384,6 +389,10 @@ async def test_quote_disabled_twitch(
             can_twitch_live=True,
             can_quote=False,
             can_timer=True,
+            command_access_level=PermissionLevel.USER,
+            alias_access_level=PermissionLevel.USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.USER,
         ),
     )
 
@@ -407,6 +416,10 @@ async def test_quote_disabled_discord(
             can_twitch_live=True,
             can_quote=False,
             can_timer=True,
+            command_access_level=PermissionLevel.USER,
+            alias_access_level=PermissionLevel.USER,
+            quote_access_level=PermissionLevel.USER,
+            timer_access_level=PermissionLevel.USER,
         ),
     )
 

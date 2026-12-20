@@ -43,6 +43,10 @@ def mock_feature_flags() -> FeatureFlagsDB:
         can_twitch_live=True,
         can_quote=True,
         can_timer=True,
+        command_access_level=PermissionLevel.USER,
+        alias_access_level=PermissionLevel.USER,
+        quote_access_level=PermissionLevel.USER,
+        timer_access_level=PermissionLevel.USER,
     )
 
 
