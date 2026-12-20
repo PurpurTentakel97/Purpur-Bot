@@ -750,7 +750,7 @@ def _message(text: str, permission_level: PermissionLevel) -> MagicMock:
 async def test_handler_start_forwards_original_tokens(feature_flags: FeatureFlagsDB) -> None:
     message = _message("!CLOCK Start Pizza 1H30m @Alice", PermissionLevel.SPECIAL_USER)
 
-    with patch("bot.chat.handle_commands.start_timer_core") as mock_core:
+    with patch("bot.chat.handle_commands_helper.start_timer") as mock_core:
         mock_core.return_value = Result(ResultState.NO_TIMERS, None)
         await handle_build_in_command(message, feature_flags)
 
@@ -760,14 +760,14 @@ async def test_handler_start_forwards_original_tokens(feature_flags: FeatureFlag
 @pytest.mark.parametrize(
     ("text", "core", "args"),
     [
-        ("!clock stop", "stop_timer_core", (None,)),
-        ("!clock stop Pizza", "stop_timer_core", ("Pizza",)),
-        ("!clock add 5m", "add_timer_duration_core", (None, "5m")),
-        ("!clock add 5", "add_timer_duration_core", (None, "5")),
-        ("!clock add 2 5m", "add_timer_duration_core", ("2", "5m")),
-        ("!clock add 2 5", "add_timer_duration_core", ("2", "5")),
-        ("!clock sub 5m", "sub_timer_duration_core", (None, "5m")),
-        ("!clock sub Pizza 5m", "sub_timer_duration_core", ("Pizza", "5m")),
+        ("!clock stop", "stop_timer", (None,)),
+        ("!clock stop Pizza", "stop_timer", ("Pizza",)),
+        ("!clock add 5m", "add_timer_duration", (None, "5m")),
+        ("!clock add 5", "add_timer_duration", (None, "5")),
+        ("!clock add 2 5m", "add_timer_duration", ("2", "5m")),
+        ("!clock add 2 5", "add_timer_duration", ("2", "5")),
+        ("!clock sub 5m", "sub_timer_duration", (None, "5m")),
+        ("!clock sub Pizza 5m", "sub_timer_duration", ("Pizza", "5m")),
     ],
 )
 @pytest.mark.asyncio
@@ -776,7 +776,7 @@ async def test_handler_vip_commands(
 ) -> None:
     message = _message(text, PermissionLevel.SPECIAL_USER)
 
-    with patch(f"bot.chat.handle_commands.{core}") as mock_core:
+    with patch(f"bot.chat.handle_commands_helper.{core}") as mock_core:
         mock_core.return_value = Result(ResultState.NO_TIMERS, None)
         await handle_build_in_command(message, feature_flags)
 
@@ -789,10 +789,10 @@ async def test_handler_user_is_not_allowed(feature_flags: FeatureFlagsDB, text: 
     message = _message(text, PermissionLevel.USER)
 
     with (
-        patch("bot.chat.handle_commands.start_timer_core") as mock_start,
-        patch("bot.chat.handle_commands.stop_timer_core") as mock_stop,
-        patch("bot.chat.handle_commands.add_timer_duration_core") as mock_add,
-        patch("bot.chat.handle_commands.sub_timer_duration_core") as mock_sub,
+        patch("bot.chat.handle_commands_helper.start_timer") as mock_start,
+        patch("bot.chat.handle_commands_helper.stop_timer") as mock_stop,
+        patch("bot.chat.handle_commands_helper.add_timer_duration") as mock_add,
+        patch("bot.chat.handle_commands_helper.sub_timer_duration") as mock_sub,
     ):
         response = await handle_build_in_command(message, feature_flags)
 
@@ -817,7 +817,7 @@ async def test_handler_vip_incomplete_shows_help(feature_flags: FeatureFlagsDB, 
 async def test_handler_show_list_for_user(feature_flags: FeatureFlagsDB) -> None:
     message = _message("!clock show", PermissionLevel.USER)
 
-    with patch("bot.chat.handle_commands.get_timers_core") as mock_core:
+    with patch("bot.chat.handle_commands_helper.get_timers") as mock_core:
         mock_core.return_value = Result(ResultState.NO_TIMERS, None)
         response = await handle_build_in_command(message, feature_flags)
 
@@ -829,11 +829,47 @@ async def test_handler_show_list_for_user(feature_flags: FeatureFlagsDB) -> None
 async def test_handler_show_single_for_user(feature_flags: FeatureFlagsDB) -> None:
     message = _message("!clock show Pizza", PermissionLevel.USER)
 
-    with patch("bot.chat.handle_commands.get_timer_core") as mock_core:
+    with patch("bot.chat.handle_commands_helper.get_timer") as mock_core:
         mock_core.return_value = Result(ResultState.NO_DATA, None)
         await handle_build_in_command(message, feature_flags)
 
     mock_core.assert_called_once_with(message, "Pizza")
+
+
+@pytest.mark.asyncio
+async def test_handler_start_is_blocked_when_timers_are_disabled(feature_flags: FeatureFlagsDB) -> None:
+    disabled_flags = feature_flags.model_copy(update={"can_timer": False})
+    message = _message("!clock start 5m", PermissionLevel.SPECIAL_USER)
+
+    with patch("bot.chat.handle_commands_helper.start_timer") as mock_core:
+        response = await handle_build_in_command(message, disabled_flags)
+
+    mock_core.assert_not_called()
+    assert response == "timers are disabled in this chat."
+
+
+@pytest.mark.parametrize(
+    ("text", "core", "args"),
+    [
+        ("!clock stop", "stop_timer", (None,)),
+        ("!clock add 5m", "add_timer_duration", (None, "5m")),
+        ("!clock sub 5m", "sub_timer_duration", (None, "5m")),
+        ("!clock show", "get_timers", ()),
+        ("!clock show Pizza", "get_timer", ("Pizza",)),
+    ],
+)
+@pytest.mark.asyncio
+async def test_handler_running_timers_stay_usable_when_timers_are_disabled(
+    feature_flags: FeatureFlagsDB, text: str, core: str, args: tuple[Optional[str], ...]
+) -> None:
+    disabled_flags = feature_flags.model_copy(update={"can_timer": False})
+    message = _message(text, PermissionLevel.SPECIAL_USER)
+
+    with patch(f"bot.chat.handle_commands_helper.{core}") as mock_core:
+        mock_core.return_value = Result(ResultState.NO_TIMERS, None)
+        await handle_build_in_command(message, disabled_flags)
+
+    mock_core.assert_called_once_with(message, *args)
 
 
 @pytest.mark.asyncio
