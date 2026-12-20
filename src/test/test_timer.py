@@ -722,7 +722,7 @@ def _message(text: str, permission_level: PermissionLevel) -> MagicMock:
 
 @pytest.mark.asyncio
 async def test_handler_start_forwards_original_tokens(feature_flags: FeatureFlagsDB) -> None:
-    message = _message("!TIMER Start Pizza 1H30m @Alice", PermissionLevel.SPECIAL_USER)
+    message = _message("!CLOCK Start Pizza 1H30m @Alice", PermissionLevel.SPECIAL_USER)
 
     with patch("bot.chat.handle_commands.start_timer_core") as mock_core:
         mock_core.return_value = Result(ResultState.NO_TIMERS, None)
@@ -734,14 +734,14 @@ async def test_handler_start_forwards_original_tokens(feature_flags: FeatureFlag
 @pytest.mark.parametrize(
     ("text", "core", "args"),
     [
-        ("!timer stop", "stop_timer_core", (None,)),
-        ("!timer stop Pizza", "stop_timer_core", ("Pizza",)),
-        ("!timer add 5m", "add_timer_duration_core", (None, "5m")),
-        ("!timer add 5", "add_timer_duration_core", (None, "5")),
-        ("!timer add 2 5m", "add_timer_duration_core", ("2", "5m")),
-        ("!timer add 2 5", "add_timer_duration_core", ("2", "5")),
-        ("!timer sub 5m", "sub_timer_duration_core", (None, "5m")),
-        ("!timer sub Pizza 5m", "sub_timer_duration_core", ("Pizza", "5m")),
+        ("!clock stop", "stop_timer_core", (None,)),
+        ("!clock stop Pizza", "stop_timer_core", ("Pizza",)),
+        ("!clock add 5m", "add_timer_duration_core", (None, "5m")),
+        ("!clock add 5", "add_timer_duration_core", (None, "5")),
+        ("!clock add 2 5m", "add_timer_duration_core", ("2", "5m")),
+        ("!clock add 2 5", "add_timer_duration_core", ("2", "5")),
+        ("!clock sub 5m", "sub_timer_duration_core", (None, "5m")),
+        ("!clock sub Pizza 5m", "sub_timer_duration_core", ("Pizza", "5m")),
     ],
 )
 @pytest.mark.asyncio
@@ -757,7 +757,7 @@ async def test_handler_vip_commands(
     mock_core.assert_called_once_with(message, *args)
 
 
-@pytest.mark.parametrize("text", ["!timer start 5m", "!timer stop", "!timer add 5m", "!timer sub 5m"])
+@pytest.mark.parametrize("text", ["!clock start 5m", "!clock stop", "!clock add 5m", "!clock sub 5m"])
 @pytest.mark.asyncio
 async def test_handler_user_is_not_allowed(feature_flags: FeatureFlagsDB, text: str) -> None:
     message = _message(text, PermissionLevel.USER)
@@ -776,7 +776,7 @@ async def test_handler_user_is_not_allowed(feature_flags: FeatureFlagsDB, text: 
         mock.assert_not_called()
 
 
-@pytest.mark.parametrize("text", ["!timer start", "!timer add", "!timer sub"])
+@pytest.mark.parametrize("text", ["!clock start", "!clock add", "!clock sub"])
 @pytest.mark.asyncio
 async def test_handler_vip_incomplete_shows_help(feature_flags: FeatureFlagsDB, text: str) -> None:
     message = _message(text, PermissionLevel.SPECIAL_USER)
@@ -789,7 +789,7 @@ async def test_handler_vip_incomplete_shows_help(feature_flags: FeatureFlagsDB, 
 
 @pytest.mark.asyncio
 async def test_handler_show_list_for_user(feature_flags: FeatureFlagsDB) -> None:
-    message = _message("!timer show", PermissionLevel.USER)
+    message = _message("!clock show", PermissionLevel.USER)
 
     with patch("bot.chat.handle_commands.get_timers_core") as mock_core:
         mock_core.return_value = Result(ResultState.NO_TIMERS, None)
@@ -801,7 +801,7 @@ async def test_handler_show_list_for_user(feature_flags: FeatureFlagsDB) -> None
 
 @pytest.mark.asyncio
 async def test_handler_show_single_for_user(feature_flags: FeatureFlagsDB) -> None:
-    message = _message("!timer show Pizza", PermissionLevel.USER)
+    message = _message("!clock show Pizza", PermissionLevel.USER)
 
     with patch("bot.chat.handle_commands.get_timer_core") as mock_core:
         mock_core.return_value = Result(ResultState.NO_DATA, None)
@@ -812,7 +812,7 @@ async def test_handler_show_single_for_user(feature_flags: FeatureFlagsDB) -> No
 
 @pytest.mark.asyncio
 async def test_handler_unknown_subcommand_shows_help(feature_flags: FeatureFlagsDB) -> None:
-    message = _message("!timer foo", PermissionLevel.SPECIAL_USER)
+    message = _message("!clock foo", PermissionLevel.SPECIAL_USER)
 
     response = await handle_build_in_command(message, feature_flags)
 
