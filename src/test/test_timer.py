@@ -397,7 +397,7 @@ async def test_storage_expiry_sends_message_and_removes_timer() -> None:
     assert timer.task is not None
     await timer.task
 
-    assert sender.messages == ["@starter @alice Timer #1 pizza (1m 40s) is over."]
+    assert sender.messages == ["@alice Timer #1 pizza (1m 40s) is over."]
     assert storage.in_scope(TWITCH_SCOPE) == []
 
     # the expired timer was the last one, so the IDs start at 1 again
@@ -414,10 +414,10 @@ async def test_expired_message_without_mentions_tags_starter() -> None:
 
 
 @pytest.mark.asyncio
-async def test_expired_message_tags_starter_only_once() -> None:
+async def test_expired_message_with_mentions_tags_only_mentions() -> None:
     storage = TimerStorage(100)
     timer = _start(storage, seconds=90, mentions=[TwitchUserRef("alice"), STARTER, TwitchUserRef("bob")])
-    assert timer.expired_message() == "@starter @alice @bob Timer #1 (1m 30s) is over."
+    assert timer.expired_message() == "@alice @starter @bob Timer #1 (1m 30s) is over."
     storage.cleanup()
 
 

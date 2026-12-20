@@ -307,7 +307,7 @@ async def test_restore_overdue_timer_sends_message_once_chat_is_ready(
     platforms.ready.set()
     await timer.task
 
-    text = "@alice @bob Timer #1 pizza (10m) is over."
+    text = "@bob Timer #1 pizza (10m) is over."
     if isinstance(scope, TwitchTimerScope):
         platforms.twitch_chat.send_broadcast_message.assert_awaited_once_with(text)
         platforms.discord.send_channel_message.assert_not_called()

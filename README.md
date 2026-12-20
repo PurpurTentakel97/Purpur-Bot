@@ -117,8 +117,8 @@ When you tag a user to get a specific quote, this will still be plattform specif
 
 ### Timer:
 
-VIPs can start timers in a chat. When a timer is over, the bot posts a message in the same chat and mentions the
-starter and all users that were mentioned when the timer was started.
+VIPs can start timers in a chat. When a timer is over, the bot posts a message in the same chat. If no mentions were
+given when the timer was started, the starter is mentioned; otherwise only the mentioned users are mentioned.
 Timers are scoped per Twitch channel or per Discord channel and get an id (`#1`, `#2`, ...) plus an optional name.
 The ids start at 1 again as soon as no timer is running in that channel.
 Durations can be a plain number (minutes) or a combination of `h`, `m` and `s` without spaces, e.g. `90s`, `5m` or
@@ -197,7 +197,7 @@ The following values can be changed in the .env file:
 | !alias disable \<alias\> *                     | Disables an alias                                                                            | VIP                  |
 | !alias remove \<alias\> *                      | Removes an alias                                                                             | VIP                  |
 | !alias *                                       | Prints a list of dictionary related commands                                                 | VIP                  |
-| !clock start [name] \<duration\> [mentions*]   | Starts a timer. Starter and mentioned users get tagged when the timer is over                | VIP                  |
+| !clock start [name] \<duration\> [mentions*]   | Starts a timer. Mentioned users get tagged when the timer is over, else the starter           | VIP                  |
 | !clock stop [id\|name] *                       | Stops a timer. Without id or name only if exactly one timer is running                       | VIP                  |
 | !clock add [id\|name] \<duration\> *           | Extends a timer. Without id or name only if exactly one timer is running                     | VIP                  |
 | !clock sub [id\|name] \<duration\> *           | Shortens a timer. Without id or name only if exactly one timer is running                    | VIP                  |
