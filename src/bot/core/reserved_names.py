@@ -1,1 +1,12 @@
-RESERVED_NAMES = {"title", "game", "tags", "com", "counter", "alias", "coms", "quote", "help", "timer"}
+RESERVED_NAMES = {
+    "alias",
+    "clock",
+    "com",
+    "coms",
+    "counter",
+    "game",
+    "help",
+    "quote",
+    "tags",
+    "title",
+}

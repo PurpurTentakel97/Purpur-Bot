@@ -80,7 +80,9 @@ class Timer:
         return f"#{self.id} {self.name}"
 
     def expired_message(self) -> str:
-        # the starter is always tagged first, the mentions only once in addition
-        targets = [self.starter, *(mention for mention in self.mentions if mention != self.starter)]
+        if self.mentions:
+            targets: list[UserRef] = [*self.mentions]
+        else:
+            targets = [self.starter]
         tags = " ".join(target.render_mention() for target in targets)
         return f"{tags} Timer {self.label} ({format_duration(self.total_seconds)}) is over."
