@@ -269,14 +269,14 @@ async def _handle_quote_command(
     if not feature_flags.can_quote:
         return message.to_response_message("quotes are disabled in this chat.")
 
-    if not message.sender_permission_level.is_permitted(feature_flags.quote_access_level):
-        return message.to_response_message(
-            f"{_command_label(route)} not allowed for permission level "
-            + f"{message.sender_permission_level.to_dto().display_name}"
-        )
-
     match route:
         case [_, "add", *text]:  # @mention *quote
+            # only adding quotes needs the access level, getting quotes is available for everyone
+            if not message.sender_permission_level.is_permitted(feature_flags.quote_access_level):
+                return message.to_response_message(
+                    f"{_command_label(route)} not allowed for permission level "
+                    + f"{message.sender_permission_level.to_dto().display_name}"
+                )
             # save_quote_by_message parses the mention itself
             return await handle_quote_add(" ".join(text), message)
 
