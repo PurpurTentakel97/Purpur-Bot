@@ -25,6 +25,9 @@
     an error. Only point it out, do not fix it and do not remove the markers.
     That does not stop `check` from being run. Other `check` errors are treated
     normally.
+12. Rename the chat to match the task:
+    - working on an issue: `Issue {NR}: {title}`
+    - reviewing a PR: `PR {NR}: {title}`
 
 # Architecture
 
